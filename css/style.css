@@ -237,3 +237,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .seg button.on{background:var(--ac);color:#04170c}
 @media (max-width:560px){.top-in{gap:8px}.seg button{min-width:30px;padding:0 8px}}
 
+
+/* deljenje rezultata */
+.sharecv{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:1080/1350;border-radius:16px;border:1px solid var(--line2)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
