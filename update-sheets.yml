@@ -1,0 +1,46 @@
+name: Posodobi rezultate LUDUS
+# En zagon bere preglednice v zanki ~45 min (vsake 3 min) in ob spremembi shrani data/sheets.json.
+# Na koncu sam zažene naslednji zagon (workflow_dispatch z GITHUB_TOKEN je dovoljen), zato veriga teče brez zunanjega crona.
+# Urnik na 15 min je samo varnostna mreža, ki verigo ponovno zažene, če se je kdaj prekinila.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: ludus-update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Beri preglednice v zanki
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in $(seq 1 15); do
+            node scripts/update-sheets.js || echo "Branje ni uspelo, poskusim znova."
+            git add data/sheets.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Posodobi podatke LUDUS"
+              git pull --rebase -q || true
+              git push || echo "Push ni uspel, poskusim naslednjič."
+            fi
+            sleep 180
+          done
+      - name: Zaženi naslednji zagon
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-sheets.yml --ref "${{ github.ref_name }}"
