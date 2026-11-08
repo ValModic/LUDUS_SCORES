@@ -241,3 +241,6 @@ html,body{max-width:100%;overflow-x:hidden}
 /* deljenje rezultata */
 .sharecv{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:1080/1350;border-radius:16px;border:1px solid var(--line2)}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+.logo{white-space:nowrap;flex:0 0 auto}
+@media (max-width:420px){.logo{font-size:17px;gap:8px}.logo i{width:26px;height:26px;font-size:15px}.top-in{gap:6px}.ibtn{padding:0 10px}}
