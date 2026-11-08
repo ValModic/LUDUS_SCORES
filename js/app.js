@@ -86,6 +86,10 @@ const DataSource = {
     throw lastErr;
   }
 };
+function setSex(n) {
+  S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.center = true; S.anim = true;
+  if (RAW) D = buildD(RAW);
+}
 async function refresh(manual) {
   const b = $('#rf'); if (b) b.classList.add('spin');
   try { DataSource.stale = false; RAW = await DataSource.load(); D = buildD(RAW); S.upd = new Date(); S.err = DataSource.stale ? 'Podatkov ni bilo mogoče osvežiti, prikazani so zadnji shranjeni.' : (CFG.GOOGLE_API_KEY && DataSource.mode === 'file' ? 'Neposredno branje iz Google Sheets ni uspelo, prikazan je posnetek podatkov (lahko je star).' : null); }
@@ -96,10 +100,12 @@ async function refresh(manual) {
 /* ---------- usmerjanje (#/…) ---------- */
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '').split('/'), v = h[0] || 'home';
-  S.route = v === 'par' && h[1] ? { v: 'pair', id: decodeURIComponent(h[1]) } : { v: ({ pari: 'pairs', primerjava: 'compare', elo: 'elo' })[v] || 'home' };
+  S.route = v === 'rezultat' && h[3] ? { v: 'result', sex: h[1] === 'Z' ? 'Z' : 'M', tid: decodeURIComponent(h[2]), id: decodeURIComponent(h[3]) } : v === 'par' && h[1] ? { v: 'pair', id: decodeURIComponent(h[1]) } : { v: ({ pari: 'pairs', primerjava: 'compare', elo: 'elo' })[v] || 'home' };
 }
 const href = (v, id) => '#/' + ({ home: '', pairs: 'pari', compare: 'primerjava', elo: 'elo' }[v] ?? 'par/' + encodeURIComponent(id));
 const go = (h) => { location.hash = h; };
+const resHref = (tid, id) => `#/rezultat/${S.sex}/${encodeURIComponent(tid)}/${encodeURIComponent(id)}`;
+const resUrl = (tid, id) => location.href.split('#')[0] + resHref(tid, id);
 addEventListener('hashchange', () => { parseHash(); S.anim = true; render(); scrollTo(0, 0); });
 
 /* ---------- gradniki ---------- */
@@ -152,7 +158,7 @@ function tournamentBlock(t, today) {
   const body = list.length ? `<div class="mlist">${list.map(m => matchCard(m, today, nextIds.has(m.id))).join('')}</div>` : empty('Ni tekem za izbrani filter', f === 'mine' ? 'Za ta turnir tvoj par nima tekem. Par izbereš v zavihku Pari.' : '');
   const knockoutNote = pr.knDone === 0 && pr.step <= 1 && t.date >= today ? `<p class="xs mut3" style="margin-top:10px">Izločilne tekme (križni boji, tekme za mesta) se prikažejo, ko so znani pari.</p>` : '';
   return `<section class="sec">
-    <div class="tour-h"><h2>${esc(lgName(t.lg))} <span class="pill ${pr.step === 3 ? 'win' : pr.step === 0 ? '' : 'ac'}">${pr.phase}</span></h2><span class="mut sm">${esc(t.name)} · ${fd(t.date)}</span></div>
+    <div class="tour-h"><h2>${esc(lgName(t.lg))} <span class="pill ${pr.step === 3 ? 'win' : pr.step === 0 ? '' : 'ac'}">${pr.phase}</span></h2><span class="mut sm">${esc(t.name)} · ${fd(t.date)}</span>${S.me && t.groups.some(g => g.ids.includes(S.me)) && tourMatches(t).some(m => m.status === 'played' && (m.a === S.me || m.b === S.me)) ? `<a class="btn" href="${resHref(t.id, S.me)}">Deli moj rezultat</a>` : ''}</div>
     <div class="card" style="margin-top:12px">
       <div class="stepper">${steps.map((s, i) => `<div class="step ${pr.step > i + 1 || pr.step === 3 ? 'done' : pr.step === i + 1 ? 'cur' : ''}"><i>${pr.step > i + 1 || pr.step === 3 ? '✓' : i + 1}</i>${s}</div>`).join('')}</div>
       <div class="bar" role="progressbar" aria-valuenow="${pr.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pr.pct}%"></i></div>
@@ -191,6 +197,72 @@ function vHome() {
   <div class="flt" style="margin-top:14px"><div class="chips" role="group" aria-label="Filter tekem">${[['all', 'Vse tekme'], ['played', 'Odigrane'], ['todo', 'Prihajajoče'], ['mine', '★ Moj par']].map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div></div>`;
   h += ts.length ? ts.map(t => tournamentBlock(t, today)).join('') : empty('Ni turnirjev', 'Izberi drug dan v pregledu zgoraj.');
   return h;
+}
+
+/* ---------- rezultat turnirja za par (slika + povezava) ---------- */
+function resultData(tid, id) {
+  const t = D.tournaments.find(x => x.id === tid), g = t && t.groups.find(g => g.ids.includes(id)); if (!g || !P(id)) return null;
+  const r = t.results[id], ord = { g: 0, x: 1, o: 2, p: 3 }, lv = parseInt(t.lg);
+  const kindLab = m => m.kind === 'g' ? 'Skupina ' + m.grp : m.kind === 'x' ? 'Križni boj' : m.kind === 'o' ? 'Obstanek' : (m.lab || 'Za mesto').replace(/^za/i, 'Za').trim();
+  const ms = D.matches.filter(m => m.tid === tid && m.status === 'played' && (m.a === id || m.b === id))
+    .sort((p, q) => ord[p.kind] - ord[q.kind] || (minutes(p.time) ?? 9999) - (minutes(q.time) ?? 9999) || p.order - q.order).map(m => ({ v: view(m, id), lab: kindLab(m) }));
+  const pos = standings(t, g.grp).findIndex(x => x.id === id) + 1;
+  const w = ms.filter(x => x.v.win).length, d = ms.filter(x => x.v.draw).length, l = ms.length - w - d;
+  const sw = ms.reduce((n, x) => n + x.v.sets.filter(s => s[0] > s[1]).length, 0), sl = ms.reduce((n, x) => n + x.v.sets.filter(s => s[0] < s[1]).length, 0);
+  const move = r ? (r.move === 'up' ? { t: 'Napreduje v ' + (lv - 1) + '. ligo', k: 'up' } : r.move === 'down' ? { t: 'Izpad v ' + (lv + 1) + '. ligo', k: 'down' } : { t: 'Ostaja v ' + lv + '. ligi', k: 'same' }) : null;
+  return { t, id, name: nm(id), league: lgName(t.lg), date: fd(t.date), round: t.name, big: r ? r.rank + '.' : pos + '.', bigLab: r ? 'mesto' : 'v skupini ' + g.grp, done: !!r, move, ms, w, l, d, sw, sl };
+}
+const shareText = x => `${x.name}: ${x.done ? x.big + ' mesto' : x.big + ' v skupini'} · ${x.league} · ${x.date}. Zmage ${x.w}, porazi ${x.l}.`;
+const cardFile = x => `ludus-${norm(x.name).replace(/[^a-z0-9]+/g, '-')}-${x.t.date}.png`;
+
+async function drawCard(cv, x) {
+  const W = 1080, H = 1350, P0 = 72; cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('700 40px "Space Grotesk"'), document.fonts.load('500 40px Inter'), document.fonts.load('400 40px Inter')]); } catch (e) { }
+  const bg = cssv('--bg'), sf = cssv('--surface'), tx = cssv('--tx'), t2 = cssv('--tx2'), t3 = cssv('--tx3'), ac = cssv('--ac-text'), win = cssv('--win'), lose = cssv('--lose'), ln = cssv('--line2');
+  const disp = cssv('--display'), ui = cssv('--font');
+  const rr = (X, Y, w, h, r) => { c.beginPath(); c.moveTo(X + r, Y); c.arcTo(X + w, Y, X + w, Y + h, r); c.arcTo(X + w, Y + h, X, Y + h, r); c.arcTo(X, Y + h, X, Y, r); c.arcTo(X, Y, X + w, Y, r); c.closePath(); };
+  const fit = (s, maxW) => { if (c.measureText(s).width <= maxW) return s; while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; };
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  c.fillStyle = sf; rr(36, 36, W - 72, H - 72, 40); c.fill(); c.strokeStyle = ln; c.lineWidth = 2; c.stroke();
+  const L = 36 + P0 - 36 + 36, R = W - L; /* notranji rob */
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.fillStyle = tx; c.font = '700 34px ' + disp; c.fillText('LUDUS', L, 120); const lw = c.measureText('LUDUS ').width; c.fillStyle = ac; c.fillText('Scores', L + lw, 120);
+  c.textAlign = 'right'; c.fillStyle = t3; c.font = '400 30px ' + ui; c.fillText(x.date, R, 120);
+  c.textAlign = 'left'; c.fillStyle = t2; c.font = '500 34px ' + ui; c.fillText(x.league + ' · ' + x.round, L, 200);
+  let fs = 72; c.fillStyle = tx; do { c.font = '700 ' + fs + 'px ' + disp; fs -= 2; } while (c.measureText(x.name).width > R - L && fs > 40);
+  c.fillText(x.name, L, 290);
+  /* mesto */
+  c.fillStyle = ac; c.font = '700 240px ' + disp; c.fillText(x.big, L, 560); const bw = c.measureText(x.big).width;
+  c.fillStyle = tx; c.font = '500 64px ' + ui; c.fillText(x.bigLab, L + bw + 20, 560);
+  if (x.move) { c.fillStyle = x.move.k === 'up' ? win : x.move.k === 'down' ? lose : t2; c.font = '600 44px ' + ui; c.fillText((x.move.k === 'up' ? '▲ ' : x.move.k === 'down' ? '▼ ' : '') + x.move.t, L, 640); }
+  c.fillStyle = t2; c.font = '400 38px ' + ui;
+  const sum = [x.w + ' ' + pl(x.w, 'zmaga', 'zmagi', 'zmage', 'zmag'), x.l + ' ' + pl(x.l, 'poraz', 'poraza', 'porazi', 'porazov')]; if (x.d) sum.push(x.d + ' neodločeno'); sum.push('seti ' + x.sw + ':' + x.sl);
+  c.fillText(sum.join(' · '), L, 714);
+  /* tekme */
+  c.strokeStyle = ln; c.beginPath(); c.moveTo(L, 760); c.lineTo(R, 760); c.stroke();
+  const top = 800, bottom = 1236, n = Math.max(x.ms.length, 1), compact = n > 6, rh = Math.min(compact ? 64 : 92, (bottom - top) / n);
+  x.ms.forEach((m, i) => {
+    const y = top + i * rh, cy = y + (compact ? rh / 2 : 28), col = m.v.draw ? t3 : m.v.win ? win : lose;
+    c.fillStyle = col; c.beginPath(); c.arc(L + 12, cy - 12, 12, 0, 7); c.fill();
+    const sc = m.v.sets.map(s => s.join(':')).join(' · ');
+    c.textAlign = 'right'; c.fillStyle = tx; c.font = '500 ' + (compact ? 32 : 36) + 'px ' + ui; c.fillText(sc, R, cy);
+    const sw = c.measureText(sc).width;
+    c.textAlign = 'left'; c.fillStyle = tx; c.font = '500 ' + (compact ? 34 : 38) + 'px ' + ui; c.fillText(fit(nm(m.v.opp), R - L - 48 - sw - 24), L + 48, cy);
+    if (compact) { /* faza majhno za imenom */ } else { c.fillStyle = t3; c.font = '400 27px ' + ui; c.fillText(m.lab, L + 48, cy + 34); }
+  });
+  if (!x.ms.length) { c.fillStyle = t3; c.font = '400 36px ' + ui; c.fillText('Ni odigranih tekem', L, top + 40); }
+  c.fillStyle = t3; c.font = '400 28px ' + ui; c.textAlign = 'left'; c.fillText(location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''), L, H - 96);
+}
+
+function vResult() {
+  const { tid, id } = S.route, x = resultData(tid, id);
+  if (!x) return `<a class="mut sm" href="#/">← Domov</a>${empty('Rezultat ni najden', 'Turnir ali par v tej kategoriji ne obstaja. Preveri povezavo ali osveži podatke.')}`;
+  const can = !!navigator.share;
+  return `<a class="mut sm" href="${href('pair', id)}">← ${esc(x.name)}</a>
+  <h1 style="margin-top:10px">Rezultat turnirja</h1><p class="mut" style="margin:6px 0 18px">${esc(x.league)} · ${esc(x.round)} · ${esc(x.date)}</p>
+  <div class="split"><div><canvas id="sharecv" class="sharecv" aria-label="Slika rezultata za deljenje"></canvas></div>
+  <div><div class="card"><div class="sec-h" style="margin-bottom:10px"><h2 style="font-size:16px">Deli</h2></div><p class="mut sm">Pošlji sliko ali povezavo. Povezava vedno pokaže trenutne podatke turnirja.</p>
+  <div class="btnrow">${can ? '<button class="btn pri" data-act="share">Deli</button>' : ''}<button class="btn ${can ? '' : 'pri'}" data-act="dl">Prenesi sliko</button><button class="btn" data-act="copy">Kopiraj povezavo</button></div><p class="xs mut3" id="shmsg" style="margin-top:10px" role="status"></p></div></div></div>`;
 }
 
 /* ---------- pogled: pari ---------- */
@@ -240,7 +312,7 @@ function vPair() {
    <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p><div class="row" style="margin-top:10px"><span class="mut">Najdaljši niz zmag</span><b>${s.maxW}</b></div><div class="row"><span class="mut">Najdaljši niz porazov</span><b>${s.maxL}</b></div></div></div></div>`;
   h += `<div class="sec"><div class="sec-h"><h2>LUDUS Elo</h2></div>${eloCard(id, me && !isMe ? me : null)}</div>`;
   h += `<div class="sec"><div class="sec-h"><h2>Tekme</h2></div><div class="flt"><select data-fl="lg" aria-label="Liga"><option value="">Vse lige</option>${lgs.map(l => `<option value="${esc(l)}" ${f.lg === l ? 'selected' : ''}>${esc(lgName(l))}</option>`).join('')}</select><select data-fl="op" aria-label="Nasprotnik"><option value="">Vsi nasprotniki</option>${opps.map(o => `<option value="${esc(o)}" ${f.op === o ? 'selected' : ''}>${esc(nm(o))}</option>`).join('')}</select><select data-fl="res" aria-label="Izid"><option value="">Zmage in porazi</option><option value="w" ${f.res === 'w' ? 'selected' : ''}>Samo zmage</option><option value="l" ${f.res === 'l' ? 'selected' : ''}>Samo porazi</option></select></div>
-   <div class="card">${ts.map(t => { const vs = s.ms.filter(v => v.m.tid === t.id && ok(v)), r = t.results[id]; if (!vs.length) return ''; return `<details><summary><span>${fd(t.date)} · ${esc(lgName(r.league))}</span><span class="pill ${r.move === 'up' ? 'win' : r.move === 'down' ? 'lose' : ''}">${r.rank}. mesto ${r.move === 'up' ? '▲' : r.move === 'down' ? '▼' : ''}</span></summary>${vs.map(v => rowM(v, id)).join('')}</details>`; }).join('') || (s.ms.filter(ok).length ? s.ms.filter(ok).slice().reverse().map(v => rowM(v, id)).join('') : empty('Ni tekem', 'Za izbrane filtre ni rezultatov.'))}</div></div>`;
+   <div class="card">${ts.map(t => { const vs = s.ms.filter(v => v.m.tid === t.id && ok(v)), r = t.results[id]; if (!vs.length) return ''; return `<details><summary><span>${fd(t.date)} · ${esc(lgName(r.league))}</span><span class="pill ${r.move === 'up' ? 'win' : r.move === 'down' ? 'lose' : ''}">${r.rank}. mesto ${r.move === 'up' ? '▲' : r.move === 'down' ? '▼' : ''}</span></summary>${vs.map(v => rowM(v, id)).join('')}<div class="row"><span class="mut sm">Rezultat turnirja kot slika ali povezava</span><a class="btn" href="${resHref(t.id, id)}">Deli</a></div></details>`; }).join('') || (s.ms.filter(ok).length ? s.ms.filter(ok).slice().reverse().map(v => rowM(v, id)).join('') : empty('Ni tekem', 'Za izbrane filtre ni rezultatov.'))}</div></div>`;
   h += `<div class="split sec"><div><div class="sec-h"><h2>Po setih</h2></div><div class="card">${setsTable(id)}<div class="cv" style="height:170px;margin-top:12px"><canvas id="setc"></canvas></div></div></div>
    <div><div class="sec-h"><h2>Zanimivosti</h2></div><div class="card"><table class="tbl"><tbody><tr><td>Zmaga 2:0</td><td class="r">${F(pc(c.w20, s.n))} (${c.w20})</td></tr><tr><td>Zmaga 2:1</td><td class="r">${F(pc(c.w21, s.n))} (${c.w21})</td></tr><tr><td>Poraz 0:2</td><td class="r">${F(pc(c.l02, s.n))} (${c.l02})</td></tr><tr><td>Poraz 1:2</td><td class="r">${F(pc(c.l12, s.n))} (${c.l12})</td></tr><tr><td>Zmaga po izgubljenem 1. setu</td><td class="r">${c.comeW}</td></tr><tr><td>Poraz po dobljenem 1. setu</td><td class="r">${c.lostAfter}</td></tr></tbody></table></div></div></div>`;
   h += `<div class="sec"><div class="sec-h"><h2>Opažanja</h2></div><div class="card">${patterns(id).map(x => `<p style="margin:6px 0">• ${esc(x)}</p>`).join('')}</div></div>`;
@@ -282,7 +354,7 @@ function vElo() {
 /* ---------- ogrodje ---------- */
 const TABS = [['home', 'home', 'Domov'], ['pairs', 'users', 'Pari'], ['compare', 'scale', 'Primerjava'], ['elo', 'trophy', 'Elo']];
 function chrome() {
-  const on = S.route.v === 'pair' ? 'pairs' : S.route.v, th = document.documentElement.dataset.theme;
+  const on = S.route.v === 'pair' || S.route.v === 'result' ? 'pairs' : S.route.v, th = document.documentElement.dataset.theme;
   const tab = t => `<a class="tab ${on === t[0] ? 'on' : ''}" href="${href(t[0])}" ${on === t[0] ? 'aria-current="page"' : ''}>${ic(t[1])}<span>${t[2]}</span></a>`;
   $('#top').innerHTML = `<a class="logo" href="#/"><i>🏐</i><span>LUDUS <b>Scores</b></span></a><nav class="tabs" aria-label="Glavna navigacija">${TABS.map(tab).join('')}</nav><div class="sp"></div>
    <div class="seg" role="group" aria-label="Kategorija"><button data-act="sex" data-sex="M" class="${S.sex === 'M' ? 'on' : ''}" aria-pressed="${S.sex === 'M'}" title="Moški">M</button><button data-act="sex" data-sex="Z" class="${S.sex === 'Z' ? 'on' : ''}" aria-pressed="${S.sex === 'Z'}" title="Ženske">Ž</button></div>
@@ -291,6 +363,7 @@ function chrome() {
   $('#bnav').innerHTML = TABS.map(tab).join('');
 }
 function render() {
+  if (S.route.v === 'result' && RAW && S.route.sex !== S.sex) setSex(S.route.sex);
   charts.forEach(c => c.destroy()); charts = []; chrome();
   const app = $('#app');
   if (!D) { app.innerHTML = S.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : `<div class="view">${empty('Podatkov ni mogoče pridobiti', esc(S.err || '') + '<br><br><button class="btn pri" data-act="refresh">Poskusi znova</button>')}</div>`; return; }
@@ -298,7 +371,7 @@ function render() {
   const err = S.err ? `<div class="banner" role="alert">⚠️ ${esc(S.err)}</div>` : '';
   const f = S.fetched ? `${DataSource.mode === 'live' ? 'Podatki neposredno iz Google Sheets' : 'Zadnja sprememba v preglednicah'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
   const ds = $('.days'), dl = ds ? ds.scrollLeft : null, y = scrollY, keep = !S.anim;
-  app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo })[S.route.v]()}<footer>${f}</footer></div>`;
+  app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult })[S.route.v]()}<footer>${f}</footer></div>`;
   const d2 = $('.days'), on = d2 && d2.querySelector('.day.on');
   if (d2 && on) { if (dl != null && !S.center) d2.scrollLeft = dl; else d2.scrollLeft = on.getBoundingClientRect().left - d2.getBoundingClientRect().left + d2.scrollLeft - d2.clientWidth / 2 + on.offsetWidth / 2; }
   if (d2) S.center = false;
@@ -308,6 +381,7 @@ function render() {
 
 /* ---------- grafi ---------- */
 function after() {
+  if ($('#sharecv') && D) { const x = resultData(S.route.tid, S.route.id); if (x) { S.card = x; drawCard($('#sharecv'), x); } }
   const id = S.route.id, tx = cssv('--tx3'), gr = cssv('--line'), ac = cssv('--ac-text'), win = cssv('--win'), lose = cssv('--lose');
   Chart.defaults.font.family = cssv('--font'); Chart.defaults.color = tx;
   const ax = { ticks: { color: tx }, grid: { color: gr }, border: { display: false } }, axx = { ticks: { color: tx }, grid: { display: false }, border: { display: false } };
@@ -324,6 +398,18 @@ function after() {
 }
 
 /* ---------- dogodki ---------- */
+async function shareAct(kind) {
+  const x = S.card, cv = $('#sharecv'), msg = $('#shmsg'); if (!x || !cv) return;
+  const say = s => { if (msg) msg.textContent = s; }, url = resUrl(x.t.id, x.id);
+  const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
+  try {
+    if (kind === 'copy') { await navigator.clipboard.writeText(url); say('Povezava je kopirana.'); return; }
+    const b = await blob();
+    if (kind === 'dl') { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = cardFile(x); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Slika je shranjena.'); return; }
+    const f = new File([b], cardFile(x), { type: 'image/png' }), data = { title: 'LUDUS Scores', text: shareText(x), url };
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ ...data, files: [f] }); else await navigator.share(data);
+  } catch (e) { if (e && e.name !== 'AbortError') say(kind === 'copy' ? 'Kopiranje ni uspelo, kopiraj povezavo iz naslovne vrstice.' : 'Deljenje ni uspelo, poskusi Prenesi sliko.'); }
+}
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav]'); if (!t) return;
   if (t.dataset.lg !== undefined) { S.lg = t.dataset.lg; S.center = true; render(); }
@@ -333,9 +419,9 @@ document.addEventListener('click', e => {
   else if (t.dataset.fav) { if (S.me === t.dataset.fav) { S.me = null; store.del(meKey(S.sex)); } else { S.me = t.dataset.fav; store.set(meKey(S.sex), S.me); } render(); }
   else if (t.dataset.act === 'sex') {
     const n = t.dataset.sex === 'Z' ? 'Z' : 'M'; if (n === S.sex || !RAW) return;
-    S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.center = true; S.anim = true;
-    D = buildD(RAW); if (S.route.v === 'pair') go('#/'); else render();
+    setSex(n); if (S.route.v === 'pair' || S.route.v === 'result') go('#/'); else render();
   }
+  else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
   else if (t.dataset.act === 'refresh') refresh(true);
   else if (t.dataset.act === 'theme') { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('ludus_theme', n); render(); }
 });
