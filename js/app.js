@@ -15,7 +15,8 @@ const IC = {
   moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
-  cal: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'
+  cal: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
@@ -23,7 +24,7 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}<
 const SEX0 = store.get('ludus_sex') === 'Z' ? 'Z' : 'M', meKey = x => x === 'Z' ? 'ludus_me_z' : 'ludus_me';
 let RAW = null; /* zadnji surovi podatki (obe kategoriji); D se iz njih sestavi za izbrano kategorijo */
 const buildD = j => LudusModel.buildFromSheets(j.docs.filter(d => (d.g || 'M') === S.sex), LudusModel.SEX[S.sex]);
-const S = { sex: SEX0, lg: '', center: true, me: store.get(meKey(SEX0)), route: { v: 'home' }, day: null, filter: 'all', upd: null, fetched: null, err: null, loading: true, fl: { lg: '', op: '', res: '' }, ca: null, cb: null, eq: '', el: '' };
+const S = { sex: SEX0, lg: '', center: true, me: store.get(meKey(SEX0)), route: { v: 'home' }, day: null, filter: 'all', upd: null, fetched: null, err: null, loading: true, fl: { lg: '', op: '', res: '' }, ca: null, cb: null, eq: '', el: '', pq: '' };
 let charts = [];
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -87,7 +88,7 @@ const DataSource = {
   }
 };
 function setSex(n) {
-  S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.center = true; S.anim = true;
+  S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.pq = ''; S.center = true; S.anim = true;
   if (RAW) D = buildD(RAW);
 }
 async function refresh(manual) {
@@ -100,9 +101,9 @@ async function refresh(manual) {
 /* ---------- usmerjanje (#/…) ---------- */
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '').split('/'), v = h[0] || 'home';
-  S.route = v === 'rezultat' && h[3] ? { v: 'result', sex: h[1] === 'Z' ? 'Z' : 'M', tid: decodeURIComponent(h[2]), id: decodeURIComponent(h[3]) } : v === 'par' && h[1] ? { v: 'pair', id: decodeURIComponent(h[1]) } : { v: ({ pari: 'pairs', primerjava: 'compare', elo: 'elo' })[v] || 'home' };
+  S.route = v === 'rezultat' && h[3] ? { v: 'result', sex: h[1] === 'Z' ? 'Z' : 'M', tid: decodeURIComponent(h[2]), id: decodeURIComponent(h[3]) } : v === 'par' && h[1] ? { v: 'pair', id: decodeURIComponent(h[1]) } : { v: ({ pari: 'pairs', primerjava: 'compare', elo: 'elo', profil: 'profile' })[v] || 'home' };
 }
-const href = (v, id) => '#/' + ({ home: '', pairs: 'pari', compare: 'primerjava', elo: 'elo' }[v] ?? 'par/' + encodeURIComponent(id));
+const href = (v, id) => '#/' + ({ home: '', pairs: 'pari', compare: 'primerjava', elo: 'elo', profile: 'profil' }[v] ?? 'par/' + encodeURIComponent(id));
 const go = (h) => { location.hash = h; };
 const resHref = (tid, id) => `#/rezultat/${S.sex}/${encodeURIComponent(tid)}/${encodeURIComponent(id)}`;
 const resUrl = (tid, id) => location.href.split('#')[0] + resHref(tid, id);
@@ -265,6 +266,51 @@ function vResult() {
   <div class="btnrow">${can ? '<button class="btn pri" data-act="share">Deli</button>' : ''}<button class="btn ${can ? '' : 'pri'}" data-act="dl">Prenesi sliko</button><button class="btn" data-act="copy">Kopiraj povezavo</button></div><p class="xs mut3" id="shmsg" style="margin-top:10px" role="status"></p></div></div></div>`;
 }
 
+/* ---------- namestitev aplikacije (Chromov lastni pogovor) ---------- */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (S.route.v === 'profile') render(); });
+addEventListener('appinstalled', () => { installEvt = null; render(); });
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+async function installApp() {
+  if (!installEvt) return; const ev = installEvt; installEvt = null;
+  try { ev.prompt(); await ev.userChoice; } catch (e) { }
+  render();
+}
+function installCard() {
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua), inApp = /FBAN|FBAV|Instagram|Line\/|Messenger|TikTok/i.test(ua);
+  let body;
+  if (isStandalone()) body = '<p class="mut sm">Aplikacija je nameščena. Rezultati so na domačem zaslonu en dotik stran.</p>';
+  else if (installEvt) body = '<p class="mut sm">Aplikacija se odpre celozaslonsko, ima svojo ikono na domačem zaslonu in hitreje naloži rezultate.</p><div class="btnrow"><button class="btn pri" data-act="install">Namesti aplikacijo</button></div>';
+  else if (inApp) body = '<p class="mut sm">Namestitev ne deluje v tej aplikaciji. Odpri povezavo v Chromu ali Safariju in poskusi znova.</p>';
+  else if (ios) body = '<p class="mut sm">Na iPhonu odpri stran v Safariju, tapni gumb <b>Deli</b> (kvadrat s puščico) in izberi <b>Dodaj na začetni zaslon</b>.</p>';
+  else body = '<p class="mut sm">Odpri meni brskalnika (⋮) in izberi <b>Namesti aplikacijo</b>. Če te možnosti ni, uporabi Chrome.</p>';
+  return `<div class="sec"><div class="sec-h"><h2>Namesti aplikacijo</h2></div><div class="card">${body}</div></div>`;
+}
+
+/* ---------- pogled: profil (moj par) ---------- */
+function meList(q) {
+  const t = norm(q).split(' ').filter(Boolean), r = t.length ? D.pairs.filter(p => t.every(x => norm(p.name).includes(x))) : D.pairs.slice().sort((a, b) => a.name.localeCompare(b.name, 'sl'));
+  return r.length ? r.slice(0, 12).map(p => `<button class="sug" data-fav="${esc(p.id)}"><span><b>${esc(p.name)}</b></span><span class="pill">${esc(lgName(curLeague(p.id) || '?'))}</span></button>`).join('') : empty('Ni zadetkov', 'Poskusi z drugim vnosom.');
+}
+function vProfile() {
+  const me = S.me && P(S.me) ? S.me : null, cat = S.sex === 'Z' ? 'Ženske' : 'Moški';
+  if (!me) return `<h1>Profil</h1><p class="mut" style="margin:6px 0 18px">Izberi svoj par (${cat}). Tu boš imel vedno pri roki svoj naslednji turnir, formo in rezultate za deljenje.</p>
+  <input class="inp" data-q="me" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Izbira para" value="${esc(S.pq)}"><div class="sugs" id="sugs">${meList(S.pq)}</div>${installCard()}`;
+  const s = stats(me), e = eloOf(me);
+  const nx = D.tournaments.filter(t => !t.played && t.groups.some(g => g.ids.includes(me))).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+  const nxM = nx ? D.matches.filter(m => m.tid === nx.id && (m.a === me || m.b === me)).sort((a, b) => a.order - b.order) : [];
+  const played = D.tournaments.filter(t => D.matches.some(m => m.tid === t.id && m.status === 'played' && (m.a === me || m.b === me))).reverse();
+  let h = `<div class="phead"><div><span class="pill ac">${esc(lgName(curLeague(me) || '?'))}</span><h1>${esc(nm(me))}</h1><p class="xs mut3" style="margin-top:6px">Profil · ${cat}</p></div>
+    <div class="btnrow" style="margin-top:0"><a class="btn" href="${href('pair', me)}">Celoten profil</a><button class="btn" data-act="unme">Zamenjaj par</button></div></div>`;
+  h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${stat('Seti', s.sw + ':' + s.sl)}${stat('Elo', e ? Math.round(e.now) : '–')}</div>`;
+  h += `<div class="split sec"><div><div class="sec-h"><h2>Naslednji turnir</h2></div><div class="card">${nx ? `<div class="eyebrow">${fd(nx.date)} · ${esc(lgName(nx.lg))}</div>${nxM.length ? nxM.map(m => `<div class="row"><div>proti <b>${pairBtn(m.a === me ? m.b : m.a)}</b></div><span class="pill">${esc(m.time || '–')}</span></div>`).join('') : '<p class="mut sm" style="margin-top:8px">Razpored tekem še ni objavljen.</p>'}` : '<p class="mut">Naslednji turnir še ni objavljen.</p>'}</div></div>
+   <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p></div></div></div>`;
+  h += `<div class="sec"><div class="sec-h"><h2>Deli rezultate</h2>${played.length ? `<a class="btn pri" href="${resHref(played[0].id, me)}">Deli zadnji turnir</a>` : ''}</div><div class="card">${played.length ? played.map(t => { const r = t.results[me], ms = D.matches.filter(m => m.tid === t.id && m.status === 'played' && (m.a === me || m.b === me)), w = ms.filter(m => m.winner === me).length; return `<div class="row"><div><div style="font-weight:600">${fd(t.date)} · ${esc(lgName(t.lg))}</div><div class="xs mut3">${w} ${pl(w, 'zmaga', 'zmagi', 'zmage', 'zmag')} od ${ms.length} ${pl(ms.length, 'tekma', 'tekmi', 'tekme', 'tekem')}${r ? ' · ' + r.rank + '. mesto' : ' · turnir poteka'}</div></div><a class="btn" href="${resHref(t.id, me)}">Deli</a></div>`; }).join('') : '<p class="mut">Ko tvoj par odigra prvo tekmo, jo lahko deliš tukaj.</p>'}</div></div>`;
+  h += `<div class="sec"><div class="sec-h"><h2>LUDUS Elo</h2></div>${eloCard(me)}</div>`;
+  h += installCard();
+  return h;
+}
+
 /* ---------- pogled: pari ---------- */
 function searchList(q) {
   const t = norm(q).split(' ').filter(Boolean), r = t.length ? D.pairs.filter(p => t.every(x => norm(p.name).includes(x))) : D.pairs.slice().sort((a, b) => (eloOf(b.id)?.now || 0) - (eloOf(a.id)?.now || 0));
@@ -352,7 +398,7 @@ function vElo() {
 }
 
 /* ---------- ogrodje ---------- */
-const TABS = [['home', 'home', 'Domov'], ['pairs', 'users', 'Pari'], ['compare', 'scale', 'Primerjava'], ['elo', 'trophy', 'Elo']];
+const TABS = [['home', 'home', 'Domov'], ['pairs', 'users', 'Pari'], ['compare', 'scale', 'Primerjava'], ['elo', 'trophy', 'Elo'], ['profile', 'user', 'Profil']];
 function chrome() {
   const on = S.route.v === 'pair' || S.route.v === 'result' ? 'pairs' : S.route.v, th = document.documentElement.dataset.theme;
   const tab = t => `<a class="tab ${on === t[0] ? 'on' : ''}" href="${href(t[0])}" ${on === t[0] ? 'aria-current="page"' : ''}>${ic(t[1])}<span>${t[2]}</span></a>`;
@@ -371,7 +417,7 @@ function render() {
   const err = S.err ? `<div class="banner" role="alert">⚠️ ${esc(S.err)}</div>` : '';
   const f = S.fetched ? `${DataSource.mode === 'live' ? 'Podatki neposredno iz Google Sheets' : 'Zadnja sprememba v preglednicah'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
   const ds = $('.days'), dl = ds ? ds.scrollLeft : null, y = scrollY, keep = !S.anim;
-  app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult })[S.route.v]()}<footer>${f}</footer></div>`;
+  app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult, profile: vProfile })[S.route.v]()}<footer>${f}</footer></div>`;
   const d2 = $('.days'), on = d2 && d2.querySelector('.day.on');
   if (d2 && on) { if (dl != null && !S.center) d2.scrollLeft = dl; else d2.scrollLeft = on.getBoundingClientRect().left - d2.getBoundingClientRect().left + d2.scrollLeft - d2.clientWidth / 2 + on.offsetWidth / 2; }
   if (d2) S.center = false;
@@ -382,7 +428,7 @@ function render() {
 /* ---------- grafi ---------- */
 function after() {
   if ($('#sharecv') && D) { const x = resultData(S.route.tid, S.route.id); if (x) { S.card = x; drawCard($('#sharecv'), x); } }
-  const id = S.route.id, tx = cssv('--tx3'), gr = cssv('--line'), ac = cssv('--ac-text'), win = cssv('--win'), lose = cssv('--lose');
+  const id = S.route.id || S.me, tx = cssv('--tx3'), gr = cssv('--line'), ac = cssv('--ac-text'), win = cssv('--win'), lose = cssv('--lose');
   Chart.defaults.font.family = cssv('--font'); Chart.defaults.color = tx;
   const ax = { ticks: { color: tx }, grid: { color: gr }, border: { display: false } }, axx = { ticks: { color: tx }, grid: { display: false }, border: { display: false } };
   if ($('#eloc')) { const e = eloOf(id); charts.push(new Chart($('#eloc'), { type: 'line', data: { labels: e.hist.map(h => h.date ? ld(h.date).toLocaleDateString('sl-SI', { day: 'numeric', month: 'numeric' }) : 'Začetek'), datasets: [{ data: e.hist.map(h => Math.round(h.elo)), borderColor: ac, backgroundColor: cssv('--ac-soft'), fill: true, pointBackgroundColor: ac, pointRadius: 5, borderWidth: 2.5, tension: .3 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: ax, x: axx } } })); }
@@ -421,11 +467,13 @@ document.addEventListener('click', e => {
     const n = t.dataset.sex === 'Z' ? 'Z' : 'M'; if (n === S.sex || !RAW) return;
     setSex(n); if (S.route.v === 'pair' || S.route.v === 'result') go('#/'); else render();
   }
+  else if (t.dataset.act === 'unme') { S.me = null; store.del(meKey(S.sex)); S.pq = ''; render(); }
+  else if (t.dataset.act === 'install') installApp();
   else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
   else if (t.dataset.act === 'refresh') refresh(true);
   else if (t.dataset.act === 'theme') { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('ludus_theme', n); render(); }
 });
-document.addEventListener('input', e => { if (e.target.dataset.q) { S.eq = e.target.value; $('#sugs').innerHTML = searchList(S.eq); } });
+document.addEventListener('input', e => { const q = e.target.dataset.q; if (!q) return; if (q === 'me') { S.pq = e.target.value; $('#sugs').innerHTML = meList(S.pq); } else { S.eq = e.target.value; $('#sugs').innerHTML = searchList(S.eq); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.fl) { S.fl[t.dataset.fl] = t.value; render(); }
