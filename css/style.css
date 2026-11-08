@@ -237,7 +237,3 @@ html,body{max-width:100%;overflow-x:hidden}
 .seg button.on{background:var(--ac);color:#04170c}
 @media (max-width:560px){.top-in{gap:8px}.seg button{min-width:30px;padding:0 8px}}
 
-/* ženska kategorija: roza poudarek namesto limetne */
-:root[data-sex="Z"] { --ac: #ff5fa8; --ac-ink: #2a0016; --ac-soft: rgba(255, 95, 168, .14); --ac-text: #ff8cc2; --glow: radial-gradient(900px 420px at 85% -120px, rgba(168, 107, 255, .22), transparent), radial-gradient(700px 380px at 0% -80px, rgba(255, 95, 168, .14), transparent); }
-:root[data-sex="Z"][data-theme="light"] { --ac: #f0408f; --ac-ink: #ffffff; --ac-soft: rgba(224, 48, 127, .10); --ac-text: #c4166a; --glow: radial-gradient(900px 420px at 85% -120px, rgba(140, 90, 230, .14), transparent), radial-gradient(700px 380px at 0% -80px, rgba(240, 64, 143, .18), transparent); }
-:root[data-sex="Z"] .seg button.on { color: var(--ac-ink); }
