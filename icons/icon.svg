@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="150" fill="#c6ff3d"/>
-  <text x="256" y="205" font-size="250" text-anchor="middle" dominant-baseline="central" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">🏐</text>
-  <text x="256" y="415" font-size="100" font-weight="800" text-anchor="middle" letter-spacing="4" fill="#0d1700" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif">LUDUS</text>
+  <defs>
+    <!-- črke LUDUS kot črte (neodvisno od pisav na napravi) -->
+    <g id="w" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(-6 0)">
+      <path d="M61 372 V448 H117"/>
+      <path d="M141 372 V418 A30 30 0 0 0 201 418 V372"/>
+      <path d="M231 372 H253 A38 38 0 0 1 253 448 H231 Z"/>
+      <path d="M325 372 V418 A30 30 0 0 0 385 418 V372"/>
+      <path d="M463 388 C457 366 415 366 415 392 C415 416 461 408 461 432 C461 458 417 458 411 436"/>
+    </g>
+  </defs>
+  <text x="256" y="190" font-size="290" text-anchor="middle" dominant-baseline="central" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">🏐</text>
+  <use href="#w" stroke="#0d1700" stroke-width="40"/>
+  <use href="#w" stroke="#c6ff3d" stroke-width="22"/>
 </svg>
