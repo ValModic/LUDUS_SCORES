@@ -127,7 +127,7 @@ function matchCard(m, today, isNext) {
   const sa = m.winner === m.a, sb = m.winner === m.b;
   const kind = m.kind === 'g' ? `Skupina ${m.grp}` : m.kind === 'x' ? 'Križni boj' : m.kind === 'o' ? 'Obstanek' : (m.lab ? m.lab.replace(/^za/i, 'Za') : 'Za mesto');
   const pill = st === 'played' ? (m.draw ? '<span class="pill blue">Neodločeno</span>' : '<span class="pill win">Odigrano</span>')
-    : isNext ? '<span class="pill ac">Na vrsti</span>' : st === 'due' ? '<span class="pill warn">Čaka rezultat</span>' : st === 'missing' ? '<span class="pill">Brez rezultata</span>' : '<span class="pill">Prihaja</span>';
+    : isNext ? '<span class="pill ac" title="Prva neodigrana tekma po razporedu. Aplikacija ne ve, ali se že igra.">Naslednja</span>' : st === 'due' ? '<span class="pill warn">Čaka rezultat</span>' : st === 'missing' ? '<span class="pill">Brez rezultata</span>' : '<span class="pill">Prihaja</span>';
   const res = played ? (sets.length > 1 ? `${sets.filter(s => s[0] > s[1]).length}:${sets.filter(s => s[0] < s[1]).length}` : '') : '';
   return `<article class="match${isNext ? ' next' : ''}${mine ? ' mine' : ''}">
     <div class="mtime"><b>${esc(m.time || '–')}</b><span>${m.time ? 'ura' : 'ura n/a'}</span></div>
