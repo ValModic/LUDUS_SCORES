@@ -122,21 +122,28 @@ function matchStatus(m, today) {
   if (m.date === today) { const mm = minutes(m.time), n = new Date(), now = n.getHours() * 60 + n.getMinutes(); return mm != null && mm <= now ? 'due' : 'soon'; }
   return m.date < today ? 'missing' : 'soon';
 }
-function matchCard(m, today, isNext) {
+function matchCard(m, today, isNext, own) {
   const st = matchStatus(m, today), played = m.status === 'played', mine = S.me && (m.a === S.me || m.b === S.me);
-  const sets = m.sets, n = Math.max(sets.length, 0);
-  const sa = m.winner === m.a, sb = m.winner === m.b;
   const kind = m.kind === 'g' ? `Skupina ${m.grp}` : m.kind === 'x' ? 'Križni boj' : m.kind === 'o' ? 'Obstanek' : (m.lab ? m.lab.replace(/^za/i, 'Za') : 'Za mesto');
-  const pill = st === 'played' ? (m.draw ? '<span class="pill blue">Neodločeno</span>' : '<span class="pill win">Odigrano</span>')
-    : isNext ? '<span class="pill ac" title="Prva neodigrana tekma po razporedu. Aplikacija ne ve, ali se že igra.">Naslednja</span>' : st === 'due' ? '<span class="pill warn">Čaka rezultat</span>' : st === 'missing' ? '<span class="pill">Brez rezultata</span>' : '<span class="pill">Prihaja</span>';
-  const res = played ? (sets.length > 1 ? `${sets.filter(s => s[0] > s[1]).length}:${sets.filter(s => s[0] < s[1]).length}` : '') : '';
-  return `<article class="match${isNext ? ' next' : ''}${mine ? ' mine' : ''}">
-    <div class="mtime"><b>${esc(m.time || '–')}</b><span>${m.time ? 'ura' : 'ura n/a'}</span></div>
+  const pend = isNext ? '<span class="pill ac" title="Prva neodigrana tekma po razporedu. Aplikacija ne ve, ali se že igra.">Naslednja</span>' : st === 'due' ? '<span class="pill warn">Čaka rezultat</span>' : st === 'missing' ? '<span class="pill">Brez rezultata</span>' : '<span class="pill">Prihaja</span>';
+  const time = `<div class="mtime"><b>${esc(m.time || '–')}</b></div>`;
+  if (own && (m.a === own || m.b === own)) { /* tvoja tekma: ime para se ne ponavlja, samo nasprotnik in izid iz tvoje strani */
+    const v = view(m, own), w = v.sets.filter(s => s[0] > s[1]).length, l = v.sets.filter(s => s[0] < s[1]).length;
+    const cls = !played ? '' : v.draw ? ' draw' : v.win ? ' win' : ' lose';
+    const label = (v.draw ? 'Neodločeno' : v.win ? 'Zmaga' : 'Poraz') + (v.sets.length > 1 ? ` ${w}:${l}` : '');
+    const pill = played ? `<span class="pill ${v.draw ? 'blue' : v.win ? 'win' : 'lose'}">${label}</span>` : pend;
+    return `<article class="match own${cls}${isNext ? ' next' : ''}">${time}
+      <div class="mbody"><div class="opp"><span>proti</span>${pairBtn(v.opp)}</div><div class="mmeta"><span>${esc(kind)}</span>${played && v.sets.length ? `<span class="sline">${v.sets.map(s => s.join(':')).join(' · ')}</span>` : ''}</div></div>
+      <div class="mright">${pill}</div></article>`;
+  }
+  const sa = m.winner === m.a, sb = m.winner === m.b;
+  const pill = played ? (m.draw ? '<span class="pill blue">Neodločeno</span>' : '<span class="pill win">Odigrano</span>') : pend;
+  return `<article class="match${isNext ? ' next' : ''}${mine ? ' mine' : ''}">${time}
     <div><div class="teams">
       <div class="team ${sa ? 'w' : ''}">${pairBtn(m.a)}</div>
       <div class="team ${sb ? 'w' : ''}">${pairBtn(m.b)}</div></div>
       <div class="mmeta"><span>${esc(kind)}</span>${mine ? '<span style="color:var(--ac-text)">★ Moj par</span>' : ''}</div></div>
-    <div class="mright">${played ? `<div class="msets">${res}</div>` : ''}${played ? `<div class="scores" style="grid-template-columns:repeat(${sets.length},auto);grid-auto-flow:row">${sets.map(s => `<b class="${s[0] > s[1] ? 'w' : ''}">${s[0]}</b>`).join('')}${sets.map(s => `<b class="${s[1] > s[0] ? 'w' : ''}">${s[1]}</b>`).join('')}</div>` : ''}${pill}</div>
+    <div class="mright">${played && m.sets.length ? `<div class="sline">${m.sets.map(s => s.join(':')).join(' · ')}</div>` : ''}${pill}</div>
   </article>`;
 }
 
@@ -322,7 +329,7 @@ function focusT(id) {
 }
 function modeBar() {
   const mine = S.mode === 'mine';
-  return `<div class="chips modebar" role="group" aria-label="Način prikaza"><button class="chip ${mine ? 'on' : ''}" data-mode="mine">★ Moj par</button><button class="chip ${!mine ? 'on' : ''}" data-mode="all">Vsi turnirji</button></div>`;
+  return `<div class="seg modebar" role="group" aria-label="Način prikaza"><button aria-pressed="${mine}" data-mode="mine">Moj par</button><button aria-pressed="${!mine}" data-mode="all">Vsi turnirji</button></div>`;
 }
 function folList(q) {
   const t = norm(q).split(' ').filter(Boolean), base = t.length ? D.pairs.filter(p => t.every(x => norm(p.name).includes(x))) : D.pairs.slice().sort((a, b) => a.name.localeCompare(b.name, 'sl')), r = base.filter(p => p.id !== S.me);
@@ -330,7 +337,7 @@ function folList(q) {
 }
 function pairCard(id) {
   const today = todayISO(), main = id === S.me, e = eloOf(id), t = focusT(id);
-  const head = `<div class="pc-h"><div><div class="eyebrow">${main ? '★ Moj par' : 'Spremljam'}</div><h2 style="font-size:20px"><button class="lnkb" data-go="par/${esc(id)}">${esc(nm(id))}</button></h2></div><div style="text-align:right"><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span>${e ? `<div class="xs mut3" style="margin-top:6px">Moč ${Math.round(e.now)}</div>` : ''}</div></div>`;
+  const head = `<div class="pc-h"><div><div class="eyebrow">${main ? 'Moj par' : 'Spremljam'}</div><h2 style="font-size:20px"><button class="lnkb" data-go="par/${esc(id)}">${esc(nm(id))}</button></h2></div><div style="text-align:right"><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span>${e ? `<div class="xs mut3" style="margin-top:6px">Moč ${Math.round(e.now)}</div>` : ''}</div></div>`;
   if (!t) return `<section class="card">${head}<p class="mut sm">Za ta par še ni turnirja.</p></section>`;
   const ord = { g: 0, x: 1, o: 2, p: 3 }, tm = m => minutes(m.time) ?? 9999;
   const ms = tourMatches(t).filter(m => m.a === id || m.b === id).sort((a, b) => ord[a.kind] - ord[b.kind] || tm(a) - tm(b) || a.order - b.order);
@@ -341,6 +348,7 @@ function pairCard(id) {
   /* drugo skupino pokažemo zraven; namig o križnem boju samo dokler imena še niso znana */
   const og = t.groups.find(x => x.grp !== g.grp), openAttr = !t.played && any ? ' open' : '';
   const grpDone = gp => { const gm = tourMatches(t).filter(m => m.kind === 'g' && m.grp === gp); return gm.length > 0 && gm.every(m => m.status === 'played'); };
+  const grpBlock = gp => { const gm = tourMatches(t).filter(m => m.kind === 'g' && m.grp === gp).sort((p, q) => tm(p) - tm(q) || p.order - q.order), done = gm.filter(m => m.status === 'played').length; return groupTable(t, gp) + `<details class="more sub"><summary>Tekme skupine ${gp} (${done} od ${gm.length} odigranih)</summary>${gm.length ? `<div class="mlist" style="margin-top:8px">${gm.map(m => matchCard(m, today, false)).join('')}</div>` : '<p class="mut sm">Tekme še niso objavljene.</p>'}</details>`; };
   let hint = '';
   if (!t.played && any && !r && !ms.some(m => m.kind === 'x') && (t.pending || []).length) {
     const slot = g.grp + pos, sides = lab => { const x = /^\((\w)(\d)\):\((\w)(\d)\)$/.exec(lab); return x ? [[x[1], +x[2]], [x[3], +x[4]]] : null; };
@@ -350,15 +358,15 @@ function pairCard(id) {
     else hint = `<div class="hint">Po trenutnem položaju (${pos}. v skupini ${g.grp}) ne igraš križnega boja, ampak tekmo za mesta. Nasprotnik bo znan po koncu skupin.</div>`;
   }
   return `<section class="card">${head}<div class="pc-meta"><span class="mut sm">${when} · ${fdLong(t.date)} · ${esc(lgName(t.lg))}</span>${status}</div>
-   ${ms.length ? `<div class="mlist" style="margin-top:12px">${ms.map(m => matchCard(m, today, m.id === nextId)).join('')}</div>` : '<p class="mut sm" style="margin-top:10px">Razpored tekem še ni objavljen.</p>'}
+   ${ms.length ? `<div class="mlist" style="margin-top:12px">${ms.map(m => matchCard(m, today, m.id === nextId, id)).join('')}</div>` : '<p class="mut sm" style="margin-top:10px">Razpored tekem še ni objavljen.</p>'}
    ${hint}
-   <details class="more"${openAttr}><summary>Skupina ${g.grp} (tvoja)</summary>${groupTable(t, g.grp)}</details>
-   ${og ? `<details class="more"${openAttr}><summary>Skupina ${og.grp} (možni nasprotniki)</summary>${groupTable(t, og.grp)}</details>` : ''}
+   <details class="more"${openAttr}><summary>Skupina ${g.grp} (tvoja)</summary>${grpBlock(g.grp)}</details>
+   ${og ? `<details class="more"${openAttr}><summary>Skupina ${og.grp} (možni nasprotniki)</summary>${grpBlock(og.grp)}</details>` : ''}
    <div class="btnrow">${played ? `<a class="btn" href="${resHref(t.id, id)}">Deli rezultat</a>` : ''}<a class="btn" href="${href('pair', id)}">Celoten profil</a></div></section>`;
 }
 function vMine() {
   const fol = S.fol.filter(id => id !== S.me && P(id)), shown = [S.me, ...fol.filter(id => !S.off.has(id))];
-  const chips = `<div class="chips pchips" role="group" aria-label="Spremljani pari"><span class="chip on">★ ${esc(nm(S.me))}</span>${fol.map(id => `<span class="chip pc ${S.off.has(id) ? '' : 'on'}"><button data-folsel="${esc(id)}" aria-pressed="${!S.off.has(id)}">${esc(nm(id))}</button><button data-unfollow="${esc(id)}" aria-label="Odstrani ${esc(nm(id))}">×</button></span>`).join('')}<button class="chip" data-act="addfol">${S.adding ? 'Zapri' : '+ Dodaj par'}</button></div>`;
+  const chips = `<div class="chips pchips" role="group" aria-label="Spremljani pari"><span class="chip pc me on"><button data-go="par/${esc(S.me)}">★ ${esc(nm(S.me))}</button></span>${fol.map(id => `<span class="chip pc ${S.off.has(id) ? '' : 'on'}"><button data-folsel="${esc(id)}" aria-pressed="${!S.off.has(id)}">${esc(nm(id))}</button><button data-unfollow="${esc(id)}" aria-label="Odstrani ${esc(nm(id))}">×</button></span>`).join('')}<button class="chip" data-act="addfol">${S.adding ? 'Zapri' : '+ Dodaj par'}</button></div>`;
   const picker = S.adding ? `<div class="card flat" style="margin-top:12px"><input class="inp" data-q="fol" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Dodaj par za spremljanje" value="${esc(S.fq)}"><div class="sugs" id="sugs">${folList(S.fq)}</div></div>` : '';
   return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
 }
