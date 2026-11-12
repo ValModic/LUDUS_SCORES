@@ -292,3 +292,11 @@ html,body{max-width:100%;overflow-x:hidden}
 .match.own .opp { flex-wrap: wrap; row-gap: 0; } .match.own .opp button { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .match.own .opp { flex-wrap: nowrap; align-items: baseline; } .match.own .opp button { flex: 1 1 auto; min-width: 0; }
 .pchips .chip.me button { padding: 0 16px 0 14px; }
+
+/* lestvica: moj par */
+.mycard { margin: 0 0 16px; }
+.myrank { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 6px; }
+.myrank b { font: 700 36px/1 var(--display); color: var(--ac-text); }
+.myrank span { color: var(--tx2); }
+.tbl tr.me td:first-child { box-shadow: inset 3px 0 0 var(--ac); }
+.tbl tr.me .gname { font-weight: 700; }
