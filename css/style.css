@@ -300,3 +300,22 @@ html,body{max-width:100%;overflow-x:hidden}
 .myrank span { color: var(--tx2); }
 .tbl tr.me td:first-child { box-shadow: inset 3px 0 0 var(--ac); }
 .tbl tr.me .gname { font-weight: 700; }
+
+/* vrstica turnirja v Tekmah: Deli v isti vrstici */
+.sm-r { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.btn.sm { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+
+/* kocka Liga */
+.stat.lgt b { font-size: 22px; line-height: 1.15; }
+.stat.lgt .dl { display: block; margin-top: 6px; font-size: 13px; line-height: 1.25; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.dl.up { color: var(--win); } .dl.down { color: var(--lose); } .dl.same { color: var(--tx3); font-weight: 500; }
+.stat.lgt { padding: 14px 12px; } .stat.lgt b { font-size: 19px; white-space: nowrap; } .stat.lgt .dl { font-size: 14px; }
+
+/* Zadnji turnirji */
+.ft { display: flex; gap: 8px; flex-wrap: wrap; }
+.tf { min-width: 56px; padding: 10px 8px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); text-align: center; display: grid; gap: 2px; }
+.tf b { font: 700 22px/1 var(--display); }
+.tf .ar { height: 14px; font-size: 12px; font-weight: 700; line-height: 14px; }
+.tf.up .ar { color: var(--win); } .tf.down .ar { color: var(--lose); }
+.tf.last { border-color: var(--ac); }
+.tf small { color: var(--tx3); font-size: 11px; line-height: 1.2; }
