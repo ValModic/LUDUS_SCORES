@@ -409,7 +409,7 @@ function vPair() {
   const nxM = nx ? D.matches.filter(m => m.tid === nx.id && (m.a === id || m.b === id)).sort((a, b) => a.order - b.order) : [];
   const ts = D.tournaments.filter(t => t.played && t.results[id]).reverse(), c = s.c;
   let h = `<a class="mut sm" href="#/pari">← Vsi pari</a><div class="phead" style="margin-top:10px"><div><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span><h1>${esc(nm(id))}</h1></div>
-    <div class="btnrow" style="margin-top:0"><button class="btn ${isMe ? 'pri' : ''}" data-fav="${esc(id)}">${ic('star')}${isMe ? 'Moj par' : 'Nastavi kot moj par'}</button>${!isMe && me ? `<button class="btn" data-follow="${esc(id)}">${S.fol.includes(id) ? 'Ne spremljaj več' : 'Spremljaj'}</button>` : ''}</div></div>`;
+    <div class="btnrow" style="margin-top:0"><button class="btn ${isMe ? 'pri' : ''}" data-fav="${esc(id)}">${ic('star')}${isMe ? 'Moj par' : 'Nastavi kot moj par'}</button>${!isMe && me ? `<button class="btn" data-follow="${esc(id)}">${S.fol.includes(id) ? 'Ne spremljaj več' : 'Spremljaj'}</button>` : ''}${!isMe && me ? `<button class="btn" data-compare="${esc(id)}">${ic('scale')}Primerjaj s svojim parom</button>` : ''}</div></div>`;
   h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${stat('Seti', s.sw + ':' + s.sl)}${stat('Moč', eloOf(id) ? Math.round(eloOf(id).now) : '–')}</div>`;
   h += `<div class="split sec"><div><div class="sec-h"><h2>Naslednji turnir</h2></div><div class="card">${nx ? `<div class="eyebrow">${fd(nx.date)} · ${esc(lgName(nx.lg))}</div>${nxM.length ? nxM.map(m => `<div class="row"><div>proti <b>${pairBtn(m.a === id ? m.b : m.a)}</b></div><span class="pill">${esc(m.time || '–')}</span></div>`).join('') : '<p class="mut sm" style="margin-top:8px">Razpored tekem še ni objavljen.</p>'}` : '<p class="mut">Naslednji turnir še ni objavljen.</p>'}</div></div>
    <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p><div class="row" style="margin-top:10px"><span class="mut">Najdaljši niz zmag</span><b>${s.maxW}</b></div><div class="row"><span class="mut">Najdaljši niz porazov</span><b>${s.maxL}</b></div></div></div></div>`;
@@ -435,7 +435,7 @@ function vCompare() {
   const bar = (l, x, y, fx, fy) => { const t = (x || 0) + (y || 0), w = t ? Math.round(100 * (x || 0) / t) : 50; return `<div class="cmp"><div style="text-align:right"><b>${fx}</b></div><div><div class="xs mut3" style="text-align:center;margin-bottom:5px">${l}</div><div class="t"><i style="width:${w}%;background:var(--ac)"></i><i style="width:${100 - w}%;background:var(--blue)"></i></div></div><div><b>${fy}</b></div></div>`; };
   const B = (l, f) => bar(l, f(sa), f(sb), F(f(sa)), F(f(sb)));
   const ups = id => moves(id).filter(x => x === 'up').length, ea = eloOf(a), eb = eloOf(b);
-  let h = `<h1>Primerjava parov</h1><div class="flt" style="margin-top:16px">${sel('a', a)}<span class="mut" style="align-self:center">vs.</span>${sel('b', b)}</div>`;
+  let h = `<a class="mut sm" href="#/pari">← Pari</a><h1 style="margin-top:10px">Primerjava parov</h1><div class="flt" style="margin-top:16px">${sel('a', a)}<span class="mut" style="align-self:center">vs.</span>${sel('b', b)}</div>`;
   if (a === b) return h + empty('Izberi dva različna para');
   h += `<div class="card"><div class="vs" style="margin-bottom:14px"><div><b>${esc(nm(a))}</b><br><span class="pill ac">${esc(lgName(curLeague(a)))}</span></div><span class="mut">VS</span><div><b>${esc(nm(b))}</b><br><span class="pill blue">${esc(lgName(curLeague(b)))}</span></div></div>
    ${bar('Moč', ea && Math.round(ea.now), eb && Math.round(eb.now), ea ? Math.round(ea.now) : '–', eb ? Math.round(eb.now) : '–')}${bar('Odigrane tekme', sa.n, sb.n, sa.n, sb.n)}${bar('Zmage', sa.w, sb.w, sa.w, sb.w)}${B('Odstotek zmag', s => s.pct)}${B('1. set', s => pc(s.ps[0].w, s.ps[0].n))}${B('2. set', s => pc(s.ps[1].w, s.ps[1].n))}${B('3. set', s => pc(s.ps[2].w, s.ps[2].n))}${bar('Forma (zadnjih 5)', sa.form.filter(Boolean).length, sb.form.filter(Boolean).length, formPills(sa.form), formPills(sb.form))}${bar('Napredovanja', ups(a), ups(b), ups(a), ups(b))}</div>`;
@@ -455,9 +455,9 @@ function vElo() {
 }
 
 /* ---------- ogrodje ---------- */
-const TABS = [['home', 'home', 'Domov'], ['pairs', 'users', 'Pari'], ['compare', 'scale', 'Primerjava'], ['elo', 'trophy', 'Lestvica'], ['profile', 'user', 'Profil']];
+const TABS = [['home', 'home', 'Domov'], ['pairs', 'users', 'Pari'], ['elo', 'trophy', 'Lestvica'], ['profile', 'user', 'Profil']];
 function chrome() {
-  const on = S.route.v === 'pair' || S.route.v === 'result' ? 'pairs' : S.route.v, th = document.documentElement.dataset.theme;
+  const on = S.route.v === 'pair' || S.route.v === 'result' || S.route.v === 'compare' ? 'pairs' : S.route.v, th = document.documentElement.dataset.theme;
   const tab = t => `<a class="tab ${on === t[0] ? 'on' : ''}" href="${href(t[0])}" ${on === t[0] ? 'aria-current="page"' : ''}>${ic(t[1])}<span>${t[2]}</span></a>`;
   $('#top').innerHTML = `<a class="logo" href="#/"><i>🏐</i><span>LUDUS <b>Scores</b></span></a><nav class="tabs" aria-label="Glavna navigacija">${TABS.map(tab).join('')}</nav><div class="sp"></div>
    <div class="seg" role="group" aria-label="Kategorija"><button data-act="sex" data-sex="M" class="${S.sex === 'M' ? 'on' : ''}" aria-pressed="${S.sex === 'M'}" title="Moški">M</button><button data-act="sex" data-sex="Z" class="${S.sex === 'Z' ? 'on' : ''}" aria-pressed="${S.sex === 'Z'}" title="Ženske">Ž</button></div>
@@ -514,7 +514,7 @@ async function shareAct(kind) {
   } catch (e) { if (e && e.name !== 'AbortError') say(kind === 'copy' ? 'Kopiranje ni uspelo, kopiraj povezavo iz naslovne vrstice.' : 'Deljenje ni uspelo, poskusi Prenesi sliko.'); }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav],[data-mode],[data-follow],[data-unfollow],[data-folsel]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav],[data-mode],[data-follow],[data-compare],[data-unfollow],[data-folsel]'); if (!t) return;
   if (t.dataset.lg !== undefined) { S.lg = t.dataset.lg; S.center = true; render(); }
   else if (t.dataset.go) go('/' + t.dataset.go);
   else if (t.dataset.day) { S.day = t.dataset.day; render(); }
@@ -525,6 +525,7 @@ document.addEventListener('click', e => {
     setSex(n); if (S.route.v === 'pair' || S.route.v === 'result') go('#/'); else render();
   }
   else if (t.dataset.mode) { S.mode = t.dataset.mode === 'all' ? 'all' : 'mine'; S.adding = false; S.anim = true; render(); }
+  else if (t.dataset.compare) { if (S.me && P(S.me)) { S.ca = S.me; S.cb = t.dataset.compare; go('#/primerjava'); } }
   else if (t.dataset.follow) { const id = t.dataset.follow; if (id !== S.me) { S.fol = S.fol.includes(id) ? S.fol.filter(x => x !== id) : [...S.fol, id].slice(-8); S.off.delete(id); saveFol(); } S.adding = false; S.fq = ''; render(); }
   else if (t.dataset.unfollow) { const id = t.dataset.unfollow; S.fol = S.fol.filter(x => x !== id); S.off.delete(id); saveFol(); render(); }
   else if (t.dataset.folsel) { const id = t.dataset.folsel; if (S.off.has(id)) S.off.delete(id); else S.off.add(id); render(); }
