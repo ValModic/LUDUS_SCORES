@@ -28,12 +28,12 @@
       const lg = h[1] + (h[2] ? '.' + h[2].toUpperCase() : ''), lv = +h[1], mo = +d[2], date = `${mo >= 9 ? SEASON_YEAR : SEASON_YEAR + 1}-${String(mo).padStart(2, '0')}-${String(+d[1]).padStart(2, '0')}`;
       const t = { id: lg + '_' + h[3], lg, date, name: h[3] + '. krog', played: false, groups: [], results: {} }, gid = { A: new Set(), B: new Set() }, ms = [];
       R.slice(2, 9).forEach(r => { if (!r) return; if (isP(r[2])) gid.A.add(pid(r[2])); if (isP(r[9])) gid.B.add(pid(r[9])); });
-      let grp = 'A', k = 0;
+      let grp = 'A', k = 0; const pend = [];
       R.forEach(r => {
         if (!r) return;
         const g = /^SKUPINA\s+([AB])\b/i.exec(String(r[2] || '')); if (g) { grp = g[1].toUpperCase(); return; }
         const lab = String(r[4] || '').trim(), kind = /^\(\d\)-\(\d\)$/.test(lab) ? 'g' : /^\(A\d\):\(B\d\)$/.test(lab) ? 'x' : /^za\s*\d+/i.test(lab) ? 'p' : /^obstanek/i.test(lab) ? 'o' : null;
-        if (!kind || !isP(r[5]) || r.findIndex((c, i) => i > 5 && isP(c)) < 0) return; /* tekme z neznanim parom (A1, B2 …) še ne obstajajo */
+        if (!kind || !isP(r[5]) || r.findIndex((c, i) => i > 5 && isP(c)) < 0) { if (kind === 'x') pend.push({ lab, time: String(r[1] || '') }); return; } /* tekme z neznanim parom (A1, B2 …) še ne obstajajo; križne si zapomnimo za namig o možnem nasprotniku */
         const bi = r.findIndex((c, i) => i > 5 && isP(c)), a = pid(r[5]), b = pid(r[bi]); let st = [], wa = 0, wb = 0, win = null, draw = false;
         if (kind === 'p') { const x = num(r[6]), y = num(r[9]); if (x != null && y != null && x !== y) { st = [[x, y]]; win = x > y ? a : b; } }
         else {
@@ -43,6 +43,7 @@
         if (kind === 'g') { gid[grp].add(a); gid[grp].add(b); }
         const m = { id: t.id + '_' + k, tid: t.id, date, league: lg, grp, a, b, order: k++, time: String(r[1] || ''), sets: st, status: win || draw ? 'played' : 'scheduled', winner: win, draw, kind, lab }; ms.push(m); matches.push(m);
       });
+      t.pending = pend; /* križne tekme z še neznanimi pari: [{ lab: '(A2):(B1)', time }] */
       t.groups = ['A', 'B'].map(g => ({ league: lg, grp: g, ids: [...gid[g]], ordered: null }));
       const size = cfg.teams(lv); /* nominalno število ekip v ligi (ob odpovedi jih je v tabeli lahko manj): izpadeta zadnji dve */
       const mv = r => lv > 1 && r <= 2 ? 'up' : lv < cfg.maxLv && (lv === 1 ? r >= 5 : r >= size - 1) ? 'down' : 'same', pm = ms.filter(m => m.kind === 'p' || m.kind === 'o');

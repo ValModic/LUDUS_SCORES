@@ -21,10 +21,11 @@ const IC = {
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
 /* ---------- stanje ---------- */
-const SEX0 = store.get('ludus_sex') === 'Z' ? 'Z' : 'M', meKey = x => x === 'Z' ? 'ludus_me_z' : 'ludus_me';
+const SEX0 = store.get('ludus_sex') === 'Z' ? 'Z' : 'M', meKey = x => x === 'Z' ? 'ludus_me_z' : 'ludus_me', folKey = x => x === 'Z' ? 'ludus_fol_z' : 'ludus_fol';
+const loadFol = x => { try { const l = JSON.parse(store.get(folKey(x))); return Array.isArray(l) ? l.filter(s => typeof s === 'string') : []; } catch (e) { return []; } };
 let RAW = null; /* zadnji surovi podatki (obe kategoriji); D se iz njih sestavi za izbrano kategorijo */
 const buildD = j => LudusModel.buildFromSheets(j.docs.filter(d => (d.g || 'M') === S.sex), LudusModel.SEX[S.sex]);
-const S = { sex: SEX0, lg: '', center: true, me: store.get(meKey(SEX0)), route: { v: 'home' }, day: null, filter: 'all', upd: null, fetched: null, err: null, loading: true, fl: { lg: '', op: '', res: '' }, ca: null, cb: null, eq: '', el: '', pq: '' };
+const S = { sex: SEX0, lg: '', center: true, me: store.get(meKey(SEX0)), route: { v: 'home' }, day: null, filter: 'all', upd: null, fetched: null, err: null, loading: true, fl: { lg: '', op: '', res: '' }, ca: null, cb: null, eq: '', el: '', pq: '', fol: loadFol(SEX0), off: new Set(), mode: 'mine', adding: false, fq: '' };
 let charts = [];
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -88,7 +89,7 @@ const DataSource = {
   }
 };
 function setSex(n) {
-  S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.pq = ''; S.center = true; S.anim = true;
+  S.sex = n; store.set('ludus_sex', n); S.me = store.get(meKey(n)); S.lg = ''; S.day = null; S.filter = 'all'; S.fl = { lg: '', op: '', res: '' }; S.ca = S.cb = null; S.eq = ''; S.el = ''; S.pq = ''; S.fol = loadFol(n); S.off = new Set(); S.adding = false; S.fq = ''; S.mode = 'mine'; S.center = true; S.anim = true;
   if (RAW) D = buildD(RAW);
 }
 async function refresh(manual) {
@@ -176,7 +177,7 @@ function dayLeagues(ts) {
   const by = {}; ts.forEach(t => { const [lv, g] = String(t.lg).split('.'); (by[lv] = by[lv] || new Set()).add(g || ''); });
   return Object.keys(by).sort().map(lv => { const g = [...by[lv]].filter(Boolean); return g.length === 1 ? `${lv}.${g[0]}` : `${lv}. liga`; }).join(', ');
 }
-function vHome() {
+function vHomeAll() {
   const today = todayISO(), T = D.tournaments.filter(t => !S.lg || parseInt(t.lg) === +S.lg), days = [...new Set(T.map(t => t.date))].sort();
   if (!S.day || !days.includes(S.day)) S.day = days.includes(today) ? today : (days.find(d => d > today) || days[days.length - 1]);
   const day = S.day, isToday = day === today, ts = T.filter(t => t.date === day);
@@ -307,8 +308,64 @@ function vProfile() {
    <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p></div></div></div>`;
   h += `<div class="sec"><div class="sec-h"><h2>Deli rezultate</h2>${played.length ? `<a class="btn pri" href="${resHref(played[0].id, me)}">Deli zadnji turnir</a>` : ''}</div><div class="card">${played.length ? played.map(t => { const r = t.results[me], ms = D.matches.filter(m => m.tid === t.id && m.status === 'played' && (m.a === me || m.b === me)), w = ms.filter(m => m.winner === me).length; return `<div class="row"><div><div style="font-weight:600">${fd(t.date)} · ${esc(lgName(t.lg))}</div><div class="xs mut3">${w} ${pl(w, 'zmaga', 'zmagi', 'zmage', 'zmag')} od ${ms.length} ${pl(ms.length, 'tekma', 'tekmi', 'tekme', 'tekem')}${r ? ' · ' + r.rank + '. mesto' : ' · turnir poteka'}</div></div><a class="btn" href="${resHref(t.id, me)}">Deli</a></div>`; }).join('') : '<p class="mut">Ko tvoj par odigra prvo tekmo, jo lahko deliš tukaj.</p>'}</div></div>`;
   h += `<div class="sec"><div class="sec-h"><h2>LUDUS Elo</h2></div>${eloCard(me)}</div>`;
+  const fol = S.fol.filter(x => x !== me && P(x));
+  h += `<div class="sec"><div class="sec-h"><h2>Spremljani pari</h2><button class="btn" data-act="addfol">Dodaj par</button></div><div class="card">${fol.length ? fol.map(x => `<div class="row"><div><div style="font-weight:600">${pairBtn(x)}</div><div class="xs mut3">${esc(lgName(curLeague(x) || '?'))}</div></div><button class="btn" data-unfollow="${esc(x)}">Odstrani</button></div>`).join('') : '<p class="mut sm">Dodaj prijatelje ali nasprotnike, njihove tekme boš videl v načinu Moj par.</p>'}</div></div>`;
   h += installCard();
   return h;
+}
+
+/* ---------- način "Moj par": glavni par + spremljani pari ---------- */
+const saveFol = () => store.set(folKey(S.sex), JSON.stringify(S.fol));
+function focusT(id) {
+  const today = todayISO(), mine = D.tournaments.filter(t => t.groups.some(g => g.ids.includes(id)));
+  return mine.find(t => t.date === today) || mine.filter(t => t.date > today).sort((a, b) => a.date < b.date ? -1 : 1)[0] || mine[mine.length - 1] || null;
+}
+function modeBar() {
+  const mine = S.mode === 'mine';
+  return `<div class="chips modebar" role="group" aria-label="Način prikaza"><button class="chip ${mine ? 'on' : ''}" data-mode="mine">★ Moj par</button><button class="chip ${!mine ? 'on' : ''}" data-mode="all">Vsi turnirji</button></div>`;
+}
+function folList(q) {
+  const t = norm(q).split(' ').filter(Boolean), base = t.length ? D.pairs.filter(p => t.every(x => norm(p.name).includes(x))) : D.pairs.slice().sort((a, b) => a.name.localeCompare(b.name, 'sl')), r = base.filter(p => p.id !== S.me);
+  return r.length ? r.slice(0, 12).map(p => `<button class="sug" data-follow="${esc(p.id)}"><span><b>${esc(p.name)}</b></span><span class="pill">${S.fol.includes(p.id) ? '✓ spremljam' : esc(lgName(curLeague(p.id) || '?'))}</span></button>`).join('') : empty('Ni zadetkov', 'Poskusi z drugim vnosom.');
+}
+function pairCard(id) {
+  const today = todayISO(), main = id === S.me, e = eloOf(id), t = focusT(id);
+  const head = `<div class="pc-h"><div><div class="eyebrow">${main ? '★ Moj par' : 'Spremljam'}</div><h2 style="font-size:20px"><button class="lnkb" data-go="par/${esc(id)}">${esc(nm(id))}</button></h2></div><div style="text-align:right"><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span>${e ? `<div class="xs mut3" style="margin-top:6px">Elo ${Math.round(e.now)}</div>` : ''}</div></div>`;
+  if (!t) return `<section class="card">${head}<p class="mut sm">Za ta par še ni turnirja.</p></section>`;
+  const ord = { g: 0, x: 1, o: 2, p: 3 }, tm = m => minutes(m.time) ?? 9999;
+  const ms = tourMatches(t).filter(m => m.a === id || m.b === id).sort((a, b) => ord[a.kind] - ord[b.kind] || tm(a) - tm(b) || a.order - b.order);
+  const g = t.groups.find(x => x.ids.includes(id)), rows = standings(t, g.grp), any = rows.some(r => r.n), pos = rows.findIndex(r => r.id === id) + 1, r = t.results[id];
+  const when = t.date === today ? 'Danes' : t.date > today ? 'Naslednji turnir' : 'Zadnji turnir';
+  const status = r ? `<span class="pill ${r.move === 'up' ? 'win' : r.move === 'down' ? 'lose' : ''}">${r.rank}. mesto${r.move === 'up' ? ' ▲ napreduje' : r.move === 'down' ? ' ▼ izpada' : ''}</span>` : any ? `<span class="pill">${pos}. v skupini ${g.grp}</span>` : '';
+  const played = ms.some(m => m.status === 'played'), open = ms.filter(m => m.status !== 'played').sort((a, b) => tm(a) - tm(b)), nextId = t.date === today && open.length ? open[0].id : null;
+  /* drugo skupino pokažemo zraven; namig o križnem boju samo dokler imena še niso znana */
+  const og = t.groups.find(x => x.grp !== g.grp), openAttr = !t.played && any ? ' open' : '';
+  const grpDone = gp => { const gm = tourMatches(t).filter(m => m.kind === 'g' && m.grp === gp); return gm.length > 0 && gm.every(m => m.status === 'played'); };
+  let hint = '';
+  if (!t.played && any && !r && !ms.some(m => m.kind === 'x') && (t.pending || []).length) {
+    const slot = g.grp + pos, sides = lab => { const x = /^\((\w)(\d)\):\((\w)(\d)\)$/.exec(lab); return x ? [[x[1], +x[2]], [x[3], +x[4]]] : null; };
+    const cr = t.pending.map(p => ({ p, s: sides(p.lab) })).find(c => c.s && c.s.some(z => z[0] + z[1] === slot));
+    const mine = grpDone(g.grp), other = og && grpDone(og.grp), hold = mine && !other ? ` Tvoja skupina je končana, nasprotnik bo znan, ko se konča skupina ${og.grp}.` : '';
+    if (cr) { const opp = cr.s.find(z => z[0] + z[1] !== slot); hint = `<div class="hint"><b>${mine ? 'Končal si kot' : 'Če končaš kot'} ${pos}. v skupini ${g.grp}</b>: križni boj ${esc(cr.p.lab)}${cr.p.time ? ' ob ' + esc(cr.p.time) : ''} proti ${opp[1]}. iz skupine ${opp[0]}.${hold}${mine ? '' : ' Položaj se lahko še spremeni.'}</div>`; }
+    else hint = `<div class="hint">Po trenutnem položaju (${pos}. v skupini ${g.grp}) ne igraš križnega boja, ampak tekmo za mesta. Nasprotnik bo znan po koncu skupin.</div>`;
+  }
+  return `<section class="card">${head}<div class="pc-meta"><span class="mut sm">${when} · ${fdLong(t.date)} · ${esc(lgName(t.lg))}</span>${status}</div>
+   ${ms.length ? `<div class="mlist" style="margin-top:12px">${ms.map(m => matchCard(m, today, m.id === nextId)).join('')}</div>` : '<p class="mut sm" style="margin-top:10px">Razpored tekem še ni objavljen.</p>'}
+   ${hint}
+   <details class="more"${openAttr}><summary>Skupina ${g.grp} (tvoja)</summary>${groupTable(t, g.grp)}</details>
+   ${og ? `<details class="more"${openAttr}><summary>Skupina ${og.grp} (možni nasprotniki)</summary>${groupTable(t, og.grp)}</details>` : ''}
+   <div class="btnrow">${played ? `<a class="btn" href="${resHref(t.id, id)}">Deli rezultat</a>` : ''}<a class="btn" href="${href('pair', id)}">Celoten profil</a></div></section>`;
+}
+function vMine() {
+  const fol = S.fol.filter(id => id !== S.me && P(id)), shown = [S.me, ...fol.filter(id => !S.off.has(id))];
+  const chips = `<div class="chips pchips" role="group" aria-label="Spremljani pari"><span class="chip on">★ ${esc(nm(S.me))}</span>${fol.map(id => `<span class="chip pc ${S.off.has(id) ? '' : 'on'}"><button data-folsel="${esc(id)}" aria-pressed="${!S.off.has(id)}">${esc(nm(id))}</button><button data-unfollow="${esc(id)}" aria-label="Odstrani ${esc(nm(id))}">×</button></span>`).join('')}<button class="chip" data-act="addfol">${S.adding ? 'Zapri' : '+ Dodaj par'}</button></div>`;
+  const picker = S.adding ? `<div class="card flat" style="margin-top:12px"><input class="inp" data-q="fol" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Dodaj par za spremljanje" value="${esc(S.fq)}"><div class="sugs" id="sugs">${folList(S.fq)}</div></div>` : '';
+  return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
+}
+function vHome() {
+  const has = S.me && P(S.me);
+  if (has && S.mode === 'mine') return vMine();
+  return (has ? modeBar() : '') + vHomeAll();
 }
 
 /* ---------- pogled: pari ---------- */
@@ -352,7 +409,7 @@ function vPair() {
   const nxM = nx ? D.matches.filter(m => m.tid === nx.id && (m.a === id || m.b === id)).sort((a, b) => a.order - b.order) : [];
   const ts = D.tournaments.filter(t => t.played && t.results[id]).reverse(), c = s.c;
   let h = `<a class="mut sm" href="#/pari">← Vsi pari</a><div class="phead" style="margin-top:10px"><div><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span><h1>${esc(nm(id))}</h1></div>
-    <button class="btn ${isMe ? 'pri' : ''}" data-fav="${esc(id)}">${ic('star')}${isMe ? 'Moj par' : 'Nastavi kot moj par'}</button></div>`;
+    <div class="btnrow" style="margin-top:0"><button class="btn ${isMe ? 'pri' : ''}" data-fav="${esc(id)}">${ic('star')}${isMe ? 'Moj par' : 'Nastavi kot moj par'}</button>${!isMe && me ? `<button class="btn" data-follow="${esc(id)}">${S.fol.includes(id) ? 'Ne spremljaj več' : 'Spremljaj'}</button>` : ''}</div></div>`;
   h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${stat('Seti', s.sw + ':' + s.sl)}${stat('Elo', eloOf(id) ? Math.round(eloOf(id).now) : '–')}</div>`;
   h += `<div class="split sec"><div><div class="sec-h"><h2>Naslednji turnir</h2></div><div class="card">${nx ? `<div class="eyebrow">${fd(nx.date)} · ${esc(lgName(nx.lg))}</div>${nxM.length ? nxM.map(m => `<div class="row"><div>proti <b>${pairBtn(m.a === id ? m.b : m.a)}</b></div><span class="pill">${esc(m.time || '–')}</span></div>`).join('') : '<p class="mut sm" style="margin-top:8px">Razpored tekem še ni objavljen.</p>'}` : '<p class="mut">Naslednji turnir še ni objavljen.</p>'}</div></div>
    <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p><div class="row" style="margin-top:10px"><span class="mut">Najdaljši niz zmag</span><b>${s.maxW}</b></div><div class="row"><span class="mut">Najdaljši niz porazov</span><b>${s.maxL}</b></div></div></div></div>`;
@@ -457,23 +514,28 @@ async function shareAct(kind) {
   } catch (e) { if (e && e.name !== 'AbortError') say(kind === 'copy' ? 'Kopiranje ni uspelo, kopiraj povezavo iz naslovne vrstice.' : 'Deljenje ni uspelo, poskusi Prenesi sliko.'); }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav],[data-mode],[data-follow],[data-unfollow],[data-folsel]'); if (!t) return;
   if (t.dataset.lg !== undefined) { S.lg = t.dataset.lg; S.center = true; render(); }
   else if (t.dataset.go) go('/' + t.dataset.go);
   else if (t.dataset.day) { S.day = t.dataset.day; render(); }
   else if (t.dataset.filter) { S.filter = t.dataset.filter; render(); }
-  else if (t.dataset.fav) { if (S.me === t.dataset.fav) { S.me = null; store.del(meKey(S.sex)); } else { S.me = t.dataset.fav; store.set(meKey(S.sex), S.me); } render(); }
+  else if (t.dataset.fav) { if (S.me === t.dataset.fav) { S.me = null; store.del(meKey(S.sex)); } else { S.me = t.dataset.fav; store.set(meKey(S.sex), S.me); S.mode = 'mine'; S.fol = S.fol.filter(x => x !== S.me); saveFol(); } render(); }
   else if (t.dataset.act === 'sex') {
     const n = t.dataset.sex === 'Z' ? 'Z' : 'M'; if (n === S.sex || !RAW) return;
     setSex(n); if (S.route.v === 'pair' || S.route.v === 'result') go('#/'); else render();
   }
+  else if (t.dataset.mode) { S.mode = t.dataset.mode === 'all' ? 'all' : 'mine'; S.adding = false; S.anim = true; render(); }
+  else if (t.dataset.follow) { const id = t.dataset.follow; if (id !== S.me) { S.fol = S.fol.includes(id) ? S.fol.filter(x => x !== id) : [...S.fol, id].slice(-8); S.off.delete(id); saveFol(); } S.adding = false; S.fq = ''; render(); }
+  else if (t.dataset.unfollow) { const id = t.dataset.unfollow; S.fol = S.fol.filter(x => x !== id); S.off.delete(id); saveFol(); render(); }
+  else if (t.dataset.folsel) { const id = t.dataset.folsel; if (S.off.has(id)) S.off.delete(id); else S.off.add(id); render(); }
+  else if (t.dataset.act === 'addfol') { if (S.route.v !== 'home') { S.adding = true; S.fq = ''; S.mode = 'mine'; go('#/'); } else { S.adding = !S.adding; S.fq = ''; render(); } }
   else if (t.dataset.act === 'unme') { S.me = null; store.del(meKey(S.sex)); S.pq = ''; render(); }
   else if (t.dataset.act === 'install') installApp();
   else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
   else if (t.dataset.act === 'refresh') refresh(true);
   else if (t.dataset.act === 'theme') { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('ludus_theme', n); render(); }
 });
-document.addEventListener('input', e => { const q = e.target.dataset.q; if (!q) return; if (q === 'me') { S.pq = e.target.value; $('#sugs').innerHTML = meList(S.pq); } else { S.eq = e.target.value; $('#sugs').innerHTML = searchList(S.eq); } });
+document.addEventListener('input', e => { const q = e.target.dataset.q; if (!q) return; if (q === 'me') { S.pq = e.target.value; $('#sugs').innerHTML = meList(S.pq); } else if (q === 'fol') { S.fq = e.target.value; $('#sugs').innerHTML = folList(S.fq); } else { S.eq = e.target.value; $('#sugs').innerHTML = searchList(S.eq); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.fl) { S.fl[t.dataset.fl] = t.value; render(); }
