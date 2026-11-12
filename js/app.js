@@ -454,12 +454,22 @@ function vCompare() {
 
 /* ---------- pogled: lestvica moči ---------- */
 function vElo() {
+  const mode = S.eld === 'last' ? 'last' : 'start';
+  const delta = e => mode === 'last' ? (e.hist.length > 1 ? e.now - e.hist[e.hist.length - 2].elo : 0) : e.now - e.start;
   const lgs = [...new Set(D.pairs.map(p => curLeague(p.id)).filter(Boolean))].sort();
-  const rows = D.pairs.map(p => ({ p, e: eloOf(p.id), lg: curLeague(p.id) })).filter(r => r.e && (!S.el || r.lg === S.el)).sort((x, y) => y.e.now - x.e.now);
-  return `<h1>Lestvica moči</h1><div class="card flat" style="margin:12px 0 18px"><p><b>Ni uradna lestvica iz Excelovih preglednic.</b> Je ocena moči parov iz uspešnosti v odigranih tekmah.</p><details class="more"><summary>Kako se računa</summary><ul class="how"><li>Vsak par začne z začetnimi točkami glede na ligo (višja liga = več točk, 1. liga 1500).</li><li>Po vsaki tekmi zmagovalec točke dobi, poraženec jih toliko izgubi.</li><li>Koliko točk se premakne, je odvisno od moči nasprotnika: če premagaš močnejšega, dobiš veliko, če premagaš šibkejšega, malo.</li><li>Zmaga 2:0 šteje malo več kot zmaga 2:1.</li><li>Primer: par s 1500 točkami premaga par s 1400 točkami z 2:0 in dobi okoli 21 točk. Če izgubi, jih izgubi okoli 37.</li><li>Točke se ne ponastavijo ob napredovanju ali izpadu. Stolpec ± kaže spremembo od začetka sezone.</li></ul></details></div>
-  <div class="flt"><select data-el aria-label="Liga"><option value="">Vse lige</option>${lgs.map(l => `<option value="${esc(l)}" ${S.el === l ? 'selected' : ''}>${esc(lgName(l))}</option>`).join('')}</select></div>
-  <div class="card" style="padding:8px 8px 4px"><table class="tbl"><thead><tr><th style="padding-left:14px"></th><th>Par</th><th class="hm">Liga</th><th class="r hm">Tekme</th><th class="r">±</th><th class="r" style="padding-right:14px">Točke</th></tr></thead><tbody>
-  ${rows.map((r, i) => { const d = Math.round(r.e.now - r.e.start); return `<tr class="trow ${S.me === r.p.id ? 'me' : ''}" data-go="par/${esc(r.p.id)}"><td class="rk" style="padding-left:14px">${i + 1}</td><td class="gname">${esc(r.p.name)}</td><td class="hm"><span class="pill">${esc(lgName(r.lg))}</span></td><td class="r hm">${r.e.games}</td><td class="r" style="color:${eC(d)}">${sg(d)}</td><td class="r num" style="padding-right:14px"><b>${Math.round(r.e.now)}</b></td></tr>`; }).join('')}</tbody></table></div>`;
+  const all = D.pairs.map(p => ({ p, e: eloOf(p.id), lg: curLeague(p.id) })).filter(r => r.e).sort((x, y) => y.e.now - x.e.now);
+  const rank = new Map(all.map((r, i) => [r.p.id, i + 1])), rows = all.filter(r => !S.el || r.lg === S.el);
+  const me = S.me && P(S.me) && rank.has(S.me) ? S.me : null;
+  let mine = '';
+  if (me) { const r = all.find(x => x.p.id === me), same = all.filter(x => x.lg === r.lg), inLg = same.findIndex(x => x.p.id === me) + 1;
+    mine = `<div class="card flat mycard"><div class="eyebrow">★ Tvoj par</div><div class="myrank"><b>${rank.get(me)}.</b><span>mesto med ${all.length} pari</span></div><p class="sm mut">${esc(nm(me))} · ${inLg}. od ${same.length} v ${esc(lgName(r.lg))} · ${Math.round(r.e.now)} točk · <button class="lnkb" data-act="scrollme" style="color:var(--ac-text)">Pokaži v tabeli</button></p></div>`; }
+  const sel = `<select data-el aria-label="Liga"><option value="">Vse lige</option>${lgs.map(l => `<option value="${esc(l)}" ${S.el === l ? 'selected' : ''}>${esc(lgName(l))}</option>`).join('')}</select>`;
+  const tog = `<div class="chips" role="group" aria-label="Sprememba točk"><span class="xs mut3" style="align-self:center;margin-right:4px">Sprememba:</span><button class="chip ${mode === 'start' ? 'on' : ''}" data-eld="start">Od začetka</button><button class="chip ${mode === 'last' ? 'on' : ''}" data-eld="last">Zadnji turnir</button></div>`;
+  return `<h1>Lestvica moči</h1><div class="card flat" style="margin:12px 0 18px"><p><b>Ni uradna lestvica iz Excelovih preglednic.</b> Je ocena moči parov iz uspešnosti v odigranih tekmah.</p><details class="more"><summary>Kako se računa</summary><ul class="how"><li>Vsak par začne z začetnimi točkami glede na ligo (višja liga = več točk, 1. liga 1500).</li><li>Po vsaki tekmi zmagovalec točke dobi, poraženec jih toliko izgubi.</li><li>Koliko točk se premakne, je odvisno od moči nasprotnika: če premagaš močnejšega, dobiš veliko, če premagaš šibkejšega, malo.</li><li>Zmaga 2:0 šteje malo več kot zmaga 2:1.</li><li>Primer: par s 1500 točkami premaga par s 1400 točkami z 2:0 in dobi okoli 21 točk. Če izgubi, jih izgubi okoli 37.</li><li>Točke se ne ponastavijo ob napredovanju ali izpadu. Stolpec ± kaže spremembo od začetka sezone.</li></ul></details></div>${mine}
+  <div class="flt" style="justify-content:space-between;align-items:center">${sel}${tog}</div>
+  <div class="card" style="padding:8px 8px 4px"><table class="tbl"><thead><tr><th style="padding-left:14px"></th><th>Par</th><th class="hm">Liga</th><th class="r hm">Tekme</th><th class="r">Sprememba</th><th class="r" style="padding-right:14px">Točke</th></tr></thead><tbody>
+  ${rows.map((r, i) => { const d = Math.round(delta(r.e)), isMe = S.me === r.p.id; return `<tr class="trow ${isMe ? 'me' : ''}" ${isMe ? 'id="me-row"' : ''} data-go="par/${esc(r.p.id)}"><td class="rk" style="padding-left:14px">${rank.get(r.p.id)}</td><td class="gname">${isMe ? '★ ' : ''}${esc(r.p.name)}</td><td class="hm"><span class="pill">${esc(lgName(r.lg))}</span></td><td class="r hm">${r.e.games}</td><td class="r" style="color:${eC(d)}">${sg(d)}</td><td class="r num" style="padding-right:14px"><b>${Math.round(r.e.now)}</b></td></tr>`; }).join('')}</tbody></table></div>
+  <p class="xs mut3" style="margin-top:10px">Sprememba točk: ${mode === 'start' ? 'od začetka sezone' : 'v zadnjem odigranem turnirju para'}. Številka na levi je mesto med vsemi pari.</p>`;
 }
 
 /* ---------- ogrodje ---------- */
@@ -522,7 +532,7 @@ async function shareAct(kind) {
   } catch (e) { if (e && e.name !== 'AbortError') say(kind === 'copy' ? 'Kopiranje ni uspelo, kopiraj povezavo iz naslovne vrstice.' : 'Deljenje ni uspelo, poskusi Prenesi sliko.'); }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav],[data-mode],[data-follow],[data-compare],[data-unfollow],[data-folsel]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-day],[data-lg],[data-filter],[data-act],[data-fav],[data-mode],[data-follow],[data-compare],[data-eld],[data-unfollow],[data-folsel]'); if (!t) return;
   if (t.dataset.lg !== undefined) { S.lg = t.dataset.lg; S.center = true; render(); }
   else if (t.dataset.go) go('/' + t.dataset.go);
   else if (t.dataset.day) { S.day = t.dataset.day; render(); }
@@ -533,6 +543,8 @@ document.addEventListener('click', e => {
     setSex(n); if (S.route.v === 'pair' || S.route.v === 'result') go('#/'); else render();
   }
   else if (t.dataset.mode) { S.mode = t.dataset.mode === 'all' ? 'all' : 'mine'; S.adding = false; S.anim = true; render(); }
+  else if (t.dataset.eld) { S.eld = t.dataset.eld === 'last' ? 'last' : 'start'; render(); }
+  else if (t.dataset.act === 'scrollme') { if (!$('#me-row')) { S.el = ''; render(); } const el = $('#me-row'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   else if (t.dataset.compare) { if (S.me && P(S.me)) { S.ca = S.me; S.cb = t.dataset.compare; go('#/primerjava'); } }
   else if (t.dataset.follow) { const id = t.dataset.follow; if (id !== S.me) { S.fol = S.fol.includes(id) ? S.fol.filter(x => x !== id) : [...S.fol, id].slice(-8); S.off.delete(id); saveFol(); } S.adding = false; S.fq = ''; render(); }
   else if (t.dataset.unfollow) { const id = t.dataset.unfollow; S.fol = S.fol.filter(x => x !== id); S.off.delete(id); saveFol(); render(); }
