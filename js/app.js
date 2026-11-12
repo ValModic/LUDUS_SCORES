@@ -267,7 +267,7 @@ function vResult() {
   const { tid, id } = S.route, x = resultData(tid, id);
   if (!x) return `<a class="mut sm" href="#/">← Domov</a>${empty('Rezultat ni najden', 'Turnir ali par v tej kategoriji ne obstaja. Preveri povezavo ali osveži podatke.')}`;
   const can = !!navigator.share;
-  return `<a class="mut sm" href="${href('pair', id)}">← ${esc(x.name)}</a>
+  return `<a class="mut sm" href="${id === S.me ? '#/profil' : href('pair', id)}">← ${esc(x.name)}</a>
   <h1 style="margin-top:10px">Rezultat turnirja</h1><p class="mut" style="margin:6px 0 18px">${esc(x.league)} · ${esc(x.round)} · ${esc(x.date)}</p>
   <div class="split"><div><canvas id="sharecv" class="sharecv" aria-label="Slika rezultata za deljenje"></canvas></div>
   <div><div class="card"><div class="sec-h" style="margin-bottom:10px"><h2 style="font-size:16px">Deli</h2></div><p class="mut sm">Pošlji sliko ali povezavo. Povezava vedno pokaže trenutne podatke turnirja.</p>
@@ -304,17 +304,7 @@ function vProfile() {
   const me = S.me && P(S.me) ? S.me : null, cat = S.sex === 'Z' ? 'Ženske' : 'Moški';
   if (!me) return `<h1>Profil</h1><p class="mut" style="margin:6px 0 18px">Izberi svoj par (${cat}). Tu boš imel vedno pri roki svoj naslednji turnir, formo in rezultate za deljenje.</p>
   <input class="inp" data-q="me" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Izbira para" value="${esc(S.pq)}"><div class="sugs" id="sugs">${meList(S.pq)}</div>${installCard()}`;
-  const s = stats(me), e = eloOf(me);
-  const nx = D.tournaments.filter(t => !t.played && t.groups.some(g => g.ids.includes(me))).sort((a, b) => a.date < b.date ? -1 : 1)[0];
-  const nxM = nx ? D.matches.filter(m => m.tid === nx.id && (m.a === me || m.b === me)).sort((a, b) => a.order - b.order) : [];
-  const played = D.tournaments.filter(t => D.matches.some(m => m.tid === t.id && m.status === 'played' && (m.a === me || m.b === me))).reverse();
-  let h = `<div class="phead"><div><span class="pill ac">${esc(lgName(curLeague(me) || '?'))}</span><h1>${esc(nm(me))}</h1><p class="xs mut3" style="margin-top:6px">Profil · ${cat}</p></div>
-    <div class="btnrow" style="margin-top:0"><a class="btn" href="${href('pair', me)}">Celoten profil</a><button class="btn" data-act="unme">Zamenjaj par</button></div></div>`;
-  h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${stat('Seti', s.sw + ':' + s.sl)}${stat('Moč', e ? Math.round(e.now) : '–')}</div>`;
-  h += `<div class="split sec"><div><div class="sec-h"><h2>Naslednji turnir</h2></div><div class="card">${nx ? `<div class="eyebrow">${fd(nx.date)} · ${esc(lgName(nx.lg))}</div>${nxM.length ? nxM.map(m => `<div class="row"><div>proti <b>${pairBtn(m.a === me ? m.b : m.a)}</b></div><span class="pill">${esc(m.time || '–')}</span></div>`).join('') : '<p class="mut sm" style="margin-top:8px">Razpored tekem še ni objavljen.</p>'}` : '<p class="mut">Naslednji turnir še ni objavljen.</p>'}</div></div>
-   <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p></div></div></div>`;
-  h += `<div class="sec"><div class="sec-h"><h2>Deli rezultate</h2>${played.length ? `<a class="btn pri" href="${resHref(played[0].id, me)}">Deli zadnji turnir</a>` : ''}</div><div class="card">${played.length ? played.map(t => { const r = t.results[me], ms = D.matches.filter(m => m.tid === t.id && m.status === 'played' && (m.a === me || m.b === me)), w = ms.filter(m => m.winner === me).length; return `<div class="row"><div><div style="font-weight:600">${fd(t.date)} · ${esc(lgName(t.lg))}</div><div class="xs mut3">${w} ${pl(w, 'zmaga', 'zmagi', 'zmage', 'zmag')} od ${ms.length} ${pl(ms.length, 'tekma', 'tekmi', 'tekme', 'tekem')}${r ? ' · ' + r.rank + '. mesto' : ' · turnir poteka'}</div></div><a class="btn" href="${resHref(t.id, me)}">Deli</a></div>`; }).join('') : '<p class="mut">Ko tvoj par odigra prvo tekmo, jo lahko deliš tukaj.</p>'}</div></div>`;
-  h += `<div class="sec"><div class="sec-h"><h2>Moč para</h2></div>${eloCard(me)}</div>`;
+  let h = vPair(me, true);
   const fol = S.fol.filter(x => x !== me && P(x));
   h += `<div class="sec"><div class="sec-h"><h2>Spremljani pari</h2><button class="btn" data-act="addfol">Dodaj par</button></div><div class="card">${fol.length ? fol.map(x => `<div class="row"><div><div style="font-weight:600">${pairBtn(x)}</div><div class="xs mut3">${esc(lgName(curLeague(x) || '?'))}</div></div><button class="btn" data-unfollow="${esc(x)}">Odstrani</button></div>`).join('') : '<p class="mut sm">Dodaj prijatelje ali nasprotnike, njihove tekme boš videl v načinu Moj par.</p>'}</div></div>`;
   h += installCard();
@@ -362,7 +352,7 @@ function pairCard(id) {
    ${hint}
    <details class="more"${openAttr}><summary>Skupina ${g.grp} (tvoja)</summary>${grpBlock(g.grp)}</details>
    ${og ? `<details class="more"${openAttr}><summary>Skupina ${og.grp} (možni nasprotniki)</summary>${grpBlock(og.grp)}</details>` : ''}
-   <div class="btnrow">${played ? `<a class="btn" href="${resHref(t.id, id)}">Deli rezultat</a>` : ''}<a class="btn" href="${href('pair', id)}">Celoten profil</a></div></section>`;
+   <div class="btnrow">${played ? `<a class="btn" href="${resHref(t.id, id)}">Deli rezultat</a>` : ''}${main ? '' : `<a class="btn" href="${href('pair', id)}">Celoten profil</a>`}</div></section>`;
 }
 function vMine() {
   const fol = S.fol.filter(id => id !== S.me && P(id)), shown = [S.me, ...fol.filter(id => !S.off.has(id))];
@@ -383,7 +373,7 @@ function searchList(q) {
 }
 function vPairs() {
   return `<h1>Pari</h1><p class="mut" style="margin:6px 0 18px">Poišči par in odpri njegov profil, statistiko in moč.</p>
-  ${S.me && P(S.me) ? `<div class="card flat" style="margin-bottom:16px"><div class="sec-h" style="margin:0"><div><span class="eyebrow">★ Moj par</span><div style="font-weight:700;font-size:17px;margin-top:2px">${esc(nm(S.me))}</div></div><button class="btn pri" data-go="par/${esc(S.me)}">Odpri profil</button></div></div>` : ''}
+  ${S.me && P(S.me) ? `<div class="card flat" style="margin-bottom:16px"><div class="sec-h" style="margin:0"><div><span class="eyebrow">★ Moj par</span><div style="font-weight:700;font-size:17px;margin-top:2px">${esc(nm(S.me))}</div></div><a class="btn pri" href="#/profil">Odpri profil</a></div></div>` : ''}
   <input class="inp" id="q" data-q="pairs" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Iskanje parov" value="${esc(S.eq)}"><div class="sugs" id="sugs">${searchList(S.eq)}</div>`;
 }
 
@@ -391,10 +381,10 @@ function vPairs() {
 function eloCard(id, vs) {
   const e = eloOf(id); if (!e) return '';
   const now = Math.round(e.now), d = now - Math.round(e.start), v = vs && eloOf(vs);
-  return `<div class="card"><div class="vs"><div><div class="big">${now}</div><div class="sm mut">Točke moči</div></div><span></span><div><div class="big" style="color:${eC(d)}">${sg(d)}</div><div class="sm mut">od začetka (${Math.round(e.start)})</div></div></div>
-  ${v ? `<p class="sm" style="margin-top:12px">Razlika glede na ${esc(nm(vs))}: <b style="color:${eC(now - Math.round(v.now))}">${sg(now - Math.round(v.now))}</b></p>` : ''}
-  ${e.games && e.hist.length > 1 ? '<div class="cv" style="height:180px;margin-top:12px"><canvas id="eloc"></canvas></div>' : '<p class="mut sm" style="margin-top:10px">Par še nima odigranih tekem, prikazane so začetne točke.</p>'}
-  <p class="xs mut3" style="margin-top:10px">Točke moči se računajo iz odigranih tekem in se ob napredovanju ali izpadu ne ponastavijo.</p></div>`;
+  return `<div class="card"><p class="sm"><b>${now}</b> točk moči · <span style="color:${eC(d)};font-weight:700">${sg(d)}</span> <span class="mut">od začetka (${Math.round(e.start)})</span></p>
+  ${v ? `<p class="sm" style="margin-top:8px">Razlika glede na ${esc(nm(vs))}: <b style="color:${eC(now - Math.round(v.now))}">${sg(now - Math.round(v.now))}</b></p>` : ''}
+  ${e.games && e.hist.length > 1 ? '<div class="cv" style="height:110px;margin-top:10px"><canvas id="eloc"></canvas></div>' : '<p class="mut sm" style="margin-top:10px">Par še nima odigranih tekem, prikazane so začetne točke.</p>'}
+  <p class="xs mut3" style="margin-top:8px">Točke moči se računajo iz odigranih tekem in se ob napredovanju ali izpadu ne ponastavijo.</p></div>`;
 }
 function setsTable(id) {
   const s = stats(id);
@@ -408,26 +398,41 @@ function predCard(a, b, pr) {
   return `<div class="card"><div class="vs"><div><div class="big">${pr.p} %</div><div class="sm">${esc(nm(a))}</div></div><span class="mut">:</span><div><div class="big" style="color:var(--tx)">${100 - pr.p} %</div><div class="sm">${esc(nm(b))}</div></div></div>
   <div class="bar" style="margin-top:14px"><i style="width:${pr.p}%"></i></div><p style="margin-top:12px">${esc(pr.why)}</p><p class="xs mut3" style="margin-top:8px">Napoved temelji na točkah moči obeh parov in je informativne narave (osnova: ${pr.basis}+ tekem). Ni zagotovljen izid.</p></div>`;
 }
-function vPair() {
-  const id = S.route.id; if (!P(id)) return empty('Par ni najden', '<a class="lnk" href="#/pari">Nazaj na iskanje</a>');
+/* forma po turnirjih: uvrstitve zadnjih 5 zaključenih turnirjev, od starejšega do novejšega */
+function formTour(id) {
+  const ts = D.tournaments.filter(t => t.results[id]).slice(-5);
+  if (!ts.length) return '<p class="mut sm">Par še nima zaključenega turnirja.</p>';
+  const short = t => { const [n, g] = String(t.lg).split('.'); return g ? n + '.' + g : n + '. liga'; };
+  return `<div class="ft" role="list">${ts.map((t, i) => { const r = t.results[id]; return `<div class="tf ${r.move}${i === ts.length - 1 ? ' last' : ''}" role="listitem"><b>${r.rank}.</b><span class="ar">${r.move === 'up' ? '▲' : r.move === 'down' ? '▼' : ''}</span><small>${ld(t.date).getDate()}. ${ld(t.date).getMonth() + 1}.</small><small>${esc(short(t))}</small></div>`; }).join('')}</div><p class="xs mut3" style="margin-top:10px">Uvrstitve od starejšega do novejšega turnirja. ▲ napredovanje, ▼ izpad.</p>`;
+}
+/* kocka: trenutna liga + koliko lig je par splezal (▲) ali padel (▼) od prve lige, v kateri se je pojavil */
+function ligeTile(id) {
+  const first = D.tournaments.map(t => t.groups.find(g => g.ids.includes(id))).find(Boolean), cur = curLeague(id);
+  if (!first || !cur) return stat('Liga', '–');
+  const d = parseInt(first.league) - parseInt(cur), cls = d > 0 ? 'up' : d < 0 ? 'down' : 'same';
+  const txt = d > 0 ? `▲ ${d} ${pl(d, 'liga', 'ligi', 'lige', 'lig')} od začetka` : d < 0 ? `▼ ${-d} ${pl(-d, 'liga', 'ligi', 'lige', 'lig')} od začetka` : 'enaka liga od začetka';
+  return `<div class="stat lgt"><b>${esc(lgName(cur))}</b><span class="dl ${cls}">${txt}</span></div>`;
+}
+function vPair(idArg, own, mid) {
+  const id = idArg || S.route.id; if (!P(id)) return empty('Par ni najden', '<a class="lnk" href="#/pari">Nazaj na iskanje</a>');
   const s = stats(id), me = S.me && P(S.me) ? S.me : null, isMe = id === me, f = S.fl;
   const lgs = [...new Set(D.matches.filter(m => m.a === id || m.b === id).map(m => m.league))], opps = [...new Set(s.ms.map(v => v.opp))];
   const ok = v => (!f.lg || v.m.league === f.lg) && (!f.op || v.opp === f.op) && (!f.res || (f.res === 'w') === v.win);
   const nx = D.tournaments.filter(t => !t.played && t.groups.some(g => g.ids.includes(id))).sort((a, b) => a.date < b.date ? -1 : 1)[0];
   const nxM = nx ? D.matches.filter(m => m.tid === nx.id && (m.a === id || m.b === id)).sort((a, b) => a.order - b.order) : [];
-  const ts = D.tournaments.filter(t => t.played && t.results[id]).reverse(), c = s.c;
-  let h = `<a class="mut sm" href="#/pari">← Vsi pari</a><div class="phead" style="margin-top:10px"><div><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span><h1>${esc(nm(id))}</h1></div>
+  const ts = D.tournaments.filter(t => D.matches.some(m => m.tid === t.id && m.status === 'played' && (m.a === id || m.b === id))).reverse(), c = s.c;
+  const cat = S.sex === 'Z' ? 'Ženske' : 'Moški';
+  let h = own ? `<div class="phead"><div><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span><h1>${esc(nm(id))}</h1><p class="xs mut3" style="margin-top:6px">Profil · ${cat}</p></div><div class="btnrow" style="margin-top:0"><button class="btn" data-act="unme">Zamenjaj par</button></div></div>` : `<a class="mut sm" href="#/pari">← Vsi pari</a><div class="phead" style="margin-top:10px"><div><span class="pill ac">${esc(lgName(curLeague(id) || '?'))}</span><h1>${esc(nm(id))}</h1></div>
     <div class="btnrow" style="margin-top:0"><button class="btn ${isMe ? 'pri' : ''}" data-fav="${esc(id)}">${ic('star')}${isMe ? 'Moj par' : 'Nastavi kot moj par'}</button>${!isMe && me ? `<button class="btn" data-follow="${esc(id)}">${S.fol.includes(id) ? 'Ne spremljaj več' : 'Spremljaj'}</button>` : ''}${!isMe && me ? `<button class="btn" data-compare="${esc(id)}">${ic('scale')}Primerjaj s svojim parom</button>` : ''}</div></div>`;
-  h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${stat('Seti', s.sw + ':' + s.sl)}${stat('Moč', eloOf(id) ? Math.round(eloOf(id).now) : '–')}</div>`;
+  h += `<div class="grid g6" style="margin-top:20px">${stat('Tekme', s.n)}${stat('Zmage', s.w)}${stat('Porazi', s.l)}${stat('Zmag', F(s.pct))}${ligeTile(id)}${stat('Moč', eloOf(id) ? Math.round(eloOf(id).now) : '–')}</div>`;
   h += `<div class="split sec"><div><div class="sec-h"><h2>Naslednji turnir</h2></div><div class="card">${nx ? `<div class="eyebrow">${fd(nx.date)} · ${esc(lgName(nx.lg))}</div>${nxM.length ? nxM.map(m => `<div class="row"><div>proti <b>${pairBtn(m.a === id ? m.b : m.a)}</b></div><span class="pill">${esc(m.time || '–')}</span></div>`).join('') : '<p class="mut sm" style="margin-top:8px">Razpored tekem še ni objavljen.</p>'}` : '<p class="mut">Naslednji turnir še ni objavljen.</p>'}</div></div>
-   <div><div class="sec-h"><h2>Forma</h2></div><div class="card">${formPills(s.form)}<p class="xs mut3" style="margin-top:10px">Zadnjih 5 tekem · Z = zmaga, P = poraz</p><div class="row" style="margin-top:10px"><span class="mut">Najdaljši niz zmag</span><b>${s.maxW}</b></div><div class="row"><span class="mut">Najdaljši niz porazov</span><b>${s.maxL}</b></div></div></div></div>`;
+   <div><div class="sec-h"><h2>Zadnji turnirji</h2></div><div class="card">${formTour(id)}</div></div></div>`;
+  h += `<div class="sec"><div class="sec-h"><h2>Tekme</h2>${own && ts[0] ? `<a class="btn pri sm" href="${resHref(ts[0].id, id)}">Deli zadnji turnir</a>` : ''}</div><div class="flt"><select data-fl="lg" aria-label="Liga"><option value="">Vse lige</option>${lgs.map(l => `<option value="${esc(l)}" ${f.lg === l ? 'selected' : ''}>${esc(lgName(l))}</option>`).join('')}</select><select data-fl="op" aria-label="Nasprotnik"><option value="">Vsi nasprotniki</option>${opps.map(o => `<option value="${esc(o)}" ${f.op === o ? 'selected' : ''}>${esc(nm(o))}</option>`).join('')}</select><select data-fl="res" aria-label="Izid"><option value="">Zmage in porazi</option><option value="w" ${f.res === 'w' ? 'selected' : ''}>Samo zmage</option><option value="l" ${f.res === 'l' ? 'selected' : ''}>Samo porazi</option></select></div>
+   <div class="card">${ts.map(t => { const vs = s.ms.filter(v => v.m.tid === t.id && ok(v)), r = t.results[id] || null; if (!vs.length) return ''; return `<details><summary><span>${fd(t.date)} · ${esc(lgName(t.lg))}</span><span class="sm-r"><span class="pill ${r && r.move === 'up' ? 'win' : r && r.move === 'down' ? 'lose' : ''}">${r ? r.rank + '. mesto ' + (r.move === 'up' ? '▲' : r.move === 'down' ? '▼' : '') : 'poteka'}</span><a class="btn sm" href="${resHref(t.id, id)}">Deli</a></span></summary>${vs.map(v => rowM(v, id)).join('')}</details>`; }).join('') || (s.ms.filter(ok).length ? s.ms.filter(ok).slice().reverse().map(v => rowM(v, id)).join('') : empty('Ni tekem', 'Za izbrane filtre ni rezultatov.'))}</div></div>`;
+  h += mid || '';
   h += `<div class="sec"><div class="sec-h"><h2>Moč para</h2></div>${eloCard(id, me && !isMe ? me : null)}</div>`;
-  h += `<div class="sec"><div class="sec-h"><h2>Tekme</h2></div><div class="flt"><select data-fl="lg" aria-label="Liga"><option value="">Vse lige</option>${lgs.map(l => `<option value="${esc(l)}" ${f.lg === l ? 'selected' : ''}>${esc(lgName(l))}</option>`).join('')}</select><select data-fl="op" aria-label="Nasprotnik"><option value="">Vsi nasprotniki</option>${opps.map(o => `<option value="${esc(o)}" ${f.op === o ? 'selected' : ''}>${esc(nm(o))}</option>`).join('')}</select><select data-fl="res" aria-label="Izid"><option value="">Zmage in porazi</option><option value="w" ${f.res === 'w' ? 'selected' : ''}>Samo zmage</option><option value="l" ${f.res === 'l' ? 'selected' : ''}>Samo porazi</option></select></div>
-   <div class="card">${ts.map(t => { const vs = s.ms.filter(v => v.m.tid === t.id && ok(v)), r = t.results[id]; if (!vs.length) return ''; return `<details><summary><span>${fd(t.date)} · ${esc(lgName(r.league))}</span><span class="pill ${r.move === 'up' ? 'win' : r.move === 'down' ? 'lose' : ''}">${r.rank}. mesto ${r.move === 'up' ? '▲' : r.move === 'down' ? '▼' : ''}</span></summary>${vs.map(v => rowM(v, id)).join('')}<div class="row"><span class="mut sm">Rezultat turnirja kot slika ali povezava</span><a class="btn" href="${resHref(t.id, id)}">Deli</a></div></details>`; }).join('') || (s.ms.filter(ok).length ? s.ms.filter(ok).slice().reverse().map(v => rowM(v, id)).join('') : empty('Ni tekem', 'Za izbrane filtre ni rezultatov.'))}</div></div>`;
-  h += `<div class="split sec"><div><div class="sec-h"><h2>Po setih</h2></div><div class="card">${setsTable(id)}<div class="cv" style="height:170px;margin-top:12px"><canvas id="setc"></canvas></div></div></div>
-   <div><div class="sec-h"><h2>Zanimivosti</h2></div><div class="card"><table class="tbl"><tbody><tr><td>Zmaga 2:0</td><td class="r">${F(pc(c.w20, s.n))} (${c.w20})</td></tr><tr><td>Zmaga 2:1</td><td class="r">${F(pc(c.w21, s.n))} (${c.w21})</td></tr><tr><td>Poraz 0:2</td><td class="r">${F(pc(c.l02, s.n))} (${c.l02})</td></tr><tr><td>Poraz 1:2</td><td class="r">${F(pc(c.l12, s.n))} (${c.l12})</td></tr><tr><td>Zmaga po izgubljenem 1. setu</td><td class="r">${c.comeW}</td></tr><tr><td>Poraz po dobljenem 1. setu</td><td class="r">${c.lostAfter}</td></tr></tbody></table></div></div></div>`;
+  h += `<div class="sec"><div class="sec-h"><h2>Po setih in izidi</h2></div><div class="card">${setsTable(id)}<div class="cv" style="height:140px;margin-top:12px"><canvas id="setc"></canvas></div><table class="tbl" style="margin-top:12px"><tbody><tr><td>Zmaga 2:0</td><td class="r">${F(pc(c.w20, s.n))} (${c.w20})</td></tr><tr><td>Zmaga 2:1</td><td class="r">${F(pc(c.w21, s.n))} (${c.w21})</td></tr><tr><td>Poraz 0:2</td><td class="r">${F(pc(c.l02, s.n))} (${c.l02})</td></tr><tr><td>Poraz 1:2</td><td class="r">${F(pc(c.l12, s.n))} (${c.l12})</td></tr><tr><td>Zmaga po izgubljenem 1. setu</td><td class="r">${c.comeW}</td></tr><tr><td>Poraz po dobljenem 1. setu</td><td class="r">${c.lostAfter}</td></tr></tbody></table></div></div>`;
   h += `<div class="sec"><div class="sec-h"><h2>Opažanja</h2></div><div class="card">${patterns(id).map(x => `<p style="margin:6px 0">• ${esc(x)}</p>`).join('')}</div></div>`;
-  h += `<div class="sec"><div class="sec-h"><h2>Pot skozi lige</h2></div><div class="card"><div class="cv"><canvas id="prog"></canvas></div><div id="pd" class="sm mut" style="margin-top:10px">Tapni na točko za podrobnosti turnirja.</div></div></div>`;
   if (me && !isMe) {
     const H = h2h(me, id);
     h += `<div class="sec"><div class="sec-h"><h2>Medsebojni dvoboji z ${esc(nm(me))}</h2></div><div class="card">${H.n ? `<p>Pomerila sta se <b>${H.n}×</b>: ${esc(nm(me))} ${H.w}, ${esc(nm(id))} ${H.n - H.w}. Zadnje srečanje: ${fd(H.ms[H.n - 1].m.date)}.</p>` + H.ms.slice().reverse().map(v => `<div class="row"><div>${fd(v.m.date)} · ${sc(v)}</div><span class="${v.win ? 'W' : 'L'}">${v.win ? 'ZMAGA' : 'PORAZ'}</span></div>`).join('') : '<p class="mut">Para se v razpoložljivih podatkih še nista pomerila.</p>'}</div></div>
