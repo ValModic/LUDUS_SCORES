@@ -267,3 +267,27 @@ html,body{max-width:100%;overflow-x:hidden}
 .more summary::-webkit-details-marker{display:none}
 .more summary::after{content:"";flex:0 0 auto;width:8px;height:8px;margin-right:4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
 .more[open] summary::after{transform:rotate(-135deg)}
+.more.sub{margin-top:10px}
+
+/* kompaktne kartice tekem */
+.match { grid-template-columns: 52px 1fr auto; gap: 12px; padding: 10px 14px; }
+.mtime b { font-size: 16px; }
+.teams { gap: 4px; } .team { font-size: 14px; }
+.mmeta { margin-top: 4px; } .mright { gap: 6px; }
+.sline { font: 600 14px/1 var(--display); color: var(--tx); white-space: nowrap; }
+.opp { display: flex; gap: 6px; align-items: baseline; min-width: 0; font-weight: 600; font-size: 15px; }
+.opp > span { color: var(--tx3); font-weight: 500; font-size: 13px; }
+.opp button { font-weight: inherit; color: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.match.own.win { border-left: 3px solid var(--win); } .match.own.lose { border-left: 3px solid var(--lose); } .match.own.draw { border-left: 3px solid var(--tx3); }
+@media (max-width: 560px) { .match { grid-template-columns: 44px 1fr auto; gap: 10px; padding: 10px 12px; } }
+/* umirjen vrh načina Moj par */
+.modebar.seg { margin-bottom: 16px; }
+.pchips .chip.pc, .pchips .chip.me { background: none; border: 1px solid var(--line2); color: var(--tx2); }
+.pchips .chip.pc.on { color: var(--tx); border-color: var(--tx3); }
+.pchips .chip.pc:not(.on) { opacity: .55; }
+.pc-h .eyebrow { color: var(--tx3); }
+.match > * { min-width: 0; } .match > .mright { min-width: max-content; }
+.modebar.seg button[aria-pressed=true] { background: var(--surface3); color: var(--tx); }
+.match.own .mmeta { align-items: baseline; } .match.own .sline { font-size: 13px; font-weight: 600; }
+.match.own .opp { flex-wrap: wrap; row-gap: 0; } .match.own .opp button { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.match.own .opp { flex-wrap: nowrap; align-items: baseline; } .match.own .opp button { flex: 1 1 auto; min-width: 0; }
