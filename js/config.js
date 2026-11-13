@@ -18,6 +18,6 @@ window.LUDUS_CONFIG = {
     '1w6_Jq_6EOS7XT6hn4GFFvT0EHHJBJumJ10DWJmmr_to',
     '1lTxytVBmor4WI23Vga2XZXprPGS1V9c3KcaS0a_eXO8'
   ],
-  API_ENDPOINT: './api/sheets', /* Cloudflare Pages Function; če ni dosegljiva, se uporabi data/sheets.json */
+  API_ENDPOINT: 'https://ludus-scores.modic-val.workers.dev/api/sheets', /* Cloudflare Pages Function; če ni dosegljiva, se uporabi data/sheets.json */
   REFRESH_MIN: 1
 };
