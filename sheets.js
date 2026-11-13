@@ -1,0 +1,69 @@
+/* Cloudflare Pages Function: GET /api/sheets
+   Prebere Google preglednice (moški in ženske) in vrne isti JSON kot data/sheets.json.
+   - GOOGLE_API_KEY je skrivnost v nastavitvah Cloudflare Pages (nikoli v kodi).
+   - Rezultat se kratko hrani v pomnilniku: do 15 s star se vrne takoj, do 60 s star se vrne takoj
+     in se v ozadju osveži, starejši se prebere znova. Če Google odpove, se vrne zadnji znani rezultat. */
+const API = 'https://sheets.googleapis.com/v4/spreadsheets';
+const IDS = [
+  ['1QQPWH7mWrXT3Ps5hj54lgqTwiOK2XcDL6GjuTlIysSk', 'M'],
+  ['1sme5933ryXPOz0WtMZi9EerWJIfTpMeGTkVLIihL97k', 'M'],
+  ['1MkmzV9qkxEVx2uX-zlMdLhQSYCcST2YdOlTVieNriXE', 'M'],
+  ['1i9ZybmQahRQLGwn8k07fx83JyQT46dR684n9318zXgI', 'M'],
+  ['1Zm8WaBjK1eB6csZhS1A5hbrHM8ichMj0YpmKU-qe-SE', 'M'],
+  ['1Xl62gC_dKISsLtHoEtLr2L_kwp-AwnwdvZNY9cA5reQ', 'M'],
+  ['11otSPyAOsuVbLgpsEnytrbq1ee6822nPFsUHZK1X9mo', 'Z'],
+  ['1w6_Jq_6EOS7XT6hn4GFFvT0EHHJBJumJ10DWJmmr_to', 'Z'],
+  ['1lTxytVBmor4WI23Vga2XZXprPGS1V9c3KcaS0a_eXO8', 'Z']
+];
+const FRESH_MS = 15000, STALE_MS = 60000, TABS_MS = 5 * 60000;
+const isRound = t => /\d+\.\s*KROG/i.test(t) && !/^(X\.|PRAZNO|TEST)/i.test(t);
+
+let mem = null;          /* { at, body } zadnji uspešen rezultat (velja za ta izolat) */
+let inflight = null;     /* skupna osvežitev, da več hkratnih zahtev ne kliče Googla večkrat */
+const tabNames = new Map();
+
+async function gj(url) {
+  const r = await fetch(url), j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error((j.error && j.error.message) || 'Google API ' + r.status);
+  return j;
+}
+
+async function fetchAll(key) {
+  const now = Date.now(), k = encodeURIComponent(key);
+  const docs = await Promise.all(IDS.map(async ([id, g]) => {
+    let c = tabNames.get(id);
+    if (!c || now - c.at > TABS_MS) {
+      const meta = await gj(`${API}/${id}?fields=properties.title,sheets.properties.title&key=${k}`);
+      c = { at: now, title: meta.properties.title, tabs: (meta.sheets || []).map(s => s.properties.title).filter(isRound) };
+      tabNames.set(id, c);
+    }
+    if (!c.tabs.length) throw new Error('V preglednici ' + id + ' ni zavihkov za kroge.');
+    const q = new URLSearchParams(); c.tabs.forEach(t => q.append('ranges', `'${t.replace(/'/g, "''")}'`)); q.set('key', key);
+    const v = await gj(`${API}/${id}/values:batchGet?${q}`);
+    if (!v.valueRanges || v.valueRanges.length !== c.tabs.length) { tabNames.delete(id); throw new Error('Neujemanje zavihkov v ' + id + '.'); }
+    return { id, g, title: c.title, tabs: v.valueRanges.map((r, i) => ({ name: c.tabs[i], rows: r.values || [] })) };
+  }));
+  return JSON.stringify({ fetchedAt: new Date().toISOString(), docs });
+}
+
+function refresh(key) {
+  if (!inflight) inflight = fetchAll(key).then(body => { mem = { at: Date.now(), body }; return body; }).finally(() => { inflight = null; });
+  return inflight;
+}
+
+const reply = (body, status = 200, extra = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }
+});
+
+export async function onRequestGet(ctx) {
+  const key = ctx.env && ctx.env.GOOGLE_API_KEY;
+  if (!key) return reply({ error: 'Manjka skrivnost GOOGLE_API_KEY v nastavitvah Cloudflare Pages.' }, 500);
+  const age = mem ? Date.now() - mem.at : Infinity;
+  if (mem && age < FRESH_MS) return reply(mem.body);
+  if (mem && age < STALE_MS) { ctx.waitUntil(refresh(key).catch(() => { })); return reply(mem.body); }
+  try { return reply(await refresh(key)); }
+  catch (e) {
+    if (mem) return reply(mem.body, 200, { 'x-stale': '1' });
+    return reply({ error: e.message || 'Branje preglednic ni uspelo.' }, 502);
+  }
+}
