@@ -32,6 +32,8 @@ Dodaj `?date=2026-11-01` v naslov, da aplikacija misli, da je ta datum »danes«
 
 V glavi je preklop **M / Ž** (izbira se zapomni). `data/sheets.json` vsebuje preglednice obeh kategorij (`g: "M"` / `"Z"`); skripta `scripts/update-sheets.js` bere vse (6 moških, 3 ženske). Pravila kategorij so v `js/model.js` (`SEX`): ženske imajo 3 lige, v 2. in 3. ligi so skupinske tekme na 2 seta (1:1 = neodločeno), 2. liga ima 10 ekip na podliga (izpadeta zadnji dve), 3. liga je najnižja (brez izpada).
 
-## Posodabljanje podatkov (Cloudflare Pages)
+## Posodabljanje podatkov (Cloudflare Worker)
 
-Stran gostuje na Cloudflare Pages. Funkcija `functions/api/sheets.js` (naslov `/api/sheets`) bere Google preglednice in jih vrne aplikaciji (največ 15 do 60 s stare). Ključ `GOOGLE_API_KEY` je skrivnost v nastavitvah projekta (Settings → Variables and Secrets), ne v kodi. Če funkcija ni dosegljiva, aplikacija uporabi rezervno datoteko `data/sheets.json`. GitHub Actions ni več potreben.
+Stran gostuje kot Cloudflare Worker s statičnimi datotekami. `src/worker.js` odgovarja na `/api/sheets` (bere Google preglednice, rezultat je največ 15 do 60 s star), vse ostalo streže statična stran. Ključ `GOOGLE_API_KEY` je skrivnost v nastavitvah Workerja (Settings → Variables and Secrets, tip Secret), ne v kodi. Če funkcija ni dosegljiva, aplikacija uporabi rezervno datoteko `data/sheets.json`.
+
+Nastavitve gradnje v Cloudflare: *Build command* `mkdir -p public && cp -r index.html css js icons data manifest.webmanifest sw.js public/`, *Deploy command* `npx wrangler deploy`. Ime v `wrangler.jsonc` mora biti enako imenu projekta. GitHub Actions ni več potreben.
