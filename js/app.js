@@ -1,5 +1,5 @@
 /* LUDUS Scores – prikaz */
-const CFG = Object.assign({ REFRESH_MIN: 3, SHEETS_ENDPOINT: './data/sheets.json', GOOGLE_API_KEY: '', SPREADSHEET_IDS: [], SPREADSHEET_IDS_Z: [] }, window.LUDUS_CONFIG || {});
+const CFG = Object.assign({ REFRESH_MIN: 3, SHEETS_ENDPOINT: './data/sheets.json', GOOGLE_API_KEY: '', SPREADSHEET_IDS: [], SPREADSHEET_IDS_Z: [], API_ENDPOINT: '' }, window.LUDUS_CONFIG || {});
 const $ = s => document.querySelector(s);
 const norm = LudusModel.norm;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,17 +65,18 @@ async function loadLive() {
   }));
   return { fetchedAt: new Date().toISOString(), docs };
 }
-async function loadFile() {
-  const r = await fetch(CFG.SHEETS_ENDPOINT + '?t=' + Date.now(), { cache: 'no-store' }), j = await r.json(); /* ?t= obide predpomnilnik GitHub Pages (CDN drži datoteko do 10 min) */
+const loadFrom = url => async () => {
+  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' }), j = await r.json(); /* ?t= obide predpomnilnik GitHub Pages (CDN drži datoteko do 10 min) */
   if (!r.ok || j.error) throw new Error(j.error || 'Napaka strežnika ' + r.status + '.');
   return j;
-}
+};
 const DataSource = {
   stale: false, mode: '',
   async load() {
     const tries = [];
     if (CFG.GOOGLE_API_KEY && CFG.SPREADSHEET_IDS.length) tries.push(['live', loadLive]);
-    tries.push(['file', loadFile]);
+    if (CFG.API_ENDPOINT) tries.push(['api', loadFrom(CFG.API_ENDPOINT)]);
+    tries.push(['file', loadFrom(CFG.SHEETS_ENDPOINT)]);
     let lastErr = null;
     for (const [mode, fn] of tries) {
       try {
@@ -94,7 +95,7 @@ function setSex(n) {
 }
 async function refresh(manual) {
   const b = $('#rf'); if (b) b.classList.add('spin');
-  try { DataSource.stale = false; RAW = await DataSource.load(); D = buildD(RAW); S.upd = new Date(); S.err = DataSource.stale ? 'Podatkov ni bilo mogoče osvežiti, prikazani so zadnji shranjeni.' : (CFG.GOOGLE_API_KEY && DataSource.mode === 'file' ? 'Neposredno branje iz Google Sheets ni uspelo, prikazan je posnetek podatkov (lahko je star).' : null); }
+  try { DataSource.stale = false; RAW = await DataSource.load(); D = buildD(RAW); S.upd = new Date(); S.err = DataSource.stale ? 'Podatkov ni bilo mogoče osvežiti, prikazani so zadnji shranjeni.' : ((CFG.GOOGLE_API_KEY || CFG.API_ENDPOINT) && DataSource.mode === 'file' ? 'Živo branje preglednic ni uspelo, prikazan je posnetek podatkov (lahko je star).' : null); }
   catch (x) { S.err = x.message || 'Podatkov ni mogoče pridobiti.'; }
   S.loading = false; if (!S.shown) { S.anim = true; S.shown = true; } render(); if (manual) setTimeout(() => { const b = $('#rf'); b && b.classList.remove('spin'); }, 300);
 }
@@ -495,7 +496,7 @@ function render() {
   if (!D) { app.innerHTML = S.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : `<div class="view">${empty('Podatkov ni mogoče pridobiti', esc(S.err || '') + '<br><br><button class="btn pri" data-act="refresh">Poskusi znova</button>')}</div>`; return; }
   if (!D.matches.length) { chrome(); app.innerHTML = `<div class="view">${empty('Za ' + (S.sex === 'Z' ? 'ženske' : 'moške') + ' še ni podatkov', 'Preglednice za to kategorijo se še niso naložile. Poskusi osvežiti ali preklopi kategorijo.')}</div>`; return; }
   const err = S.err ? `<div class="banner" role="alert">⚠️ ${esc(S.err)}</div>` : '';
-  const f = S.fetched ? `${DataSource.mode === 'live' ? 'Podatki neposredno iz Google Sheets' : 'Zadnja sprememba v preglednicah'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
+  const f = S.fetched ? `${DataSource.mode === 'live' || DataSource.mode === 'api' ? 'Podatki iz preglednic' : 'Zadnja sprememba v preglednicah'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
   const ds = $('.days'), dl = ds ? ds.scrollLeft : null, y = scrollY, keep = !S.anim;
   app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult, profile: vProfile })[S.route.v]()}<footer>${f}</footer></div>`;
   const d2 = $('.days'), on = d2 && d2.querySelector('.day.on');
@@ -569,4 +570,6 @@ document.addEventListener('change', e => {
   if (t.dataset.el !== undefined) { S.el = t.value; render(); }
 });
 
-parseHash(); render(); refresh(); setInterval(refresh, CFG.REFRESH_MIN * 60000);
+parseHash(); render(); refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, CFG.REFRESH_MIN * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (!S.upd || Date.now() - S.upd > 30000)) refresh(); });
