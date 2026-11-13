@@ -70,6 +70,7 @@ const loadFrom = url => async () => {
   if (!r.ok || j.error) throw new Error(j.error || 'Napaka strežnika ' + r.status + '.');
   return j;
 };
+const readCache = () => { try { return JSON.parse(store.get('ludus_cache')); } catch (_) { return null; } };
 const DataSource = {
   stale: false, mode: '',
   async load() {
@@ -81,10 +82,14 @@ const DataSource = {
     for (const [mode, fn] of tries) {
       try {
         const j = await fn(); if (!j.docs || !j.docs.length) throw new Error('V preglednicah ni najdenih tekem.');
+        if (mode === 'file') { /* rezerva: uporabi novejše med datoteko in zadnjo uspešno kopijo v tej napravi */
+          const c = readCache();
+          if (c && Date.parse(c.fetchedAt) > Date.parse(j.fetchedAt)) { DataSource.stale = true; DataSource.mode = 'cache'; S.fetched = c.fetchedAt; return c; }
+        }
         store.set('ludus_cache', JSON.stringify(j)); S.fetched = j.fetchedAt; DataSource.mode = mode; return j;
       } catch (e) { lastErr = e; }
     }
-    let c = null; try { c = JSON.parse(store.get('ludus_cache')); } catch (_) { }
+    const c = readCache();
     if (c) { DataSource.stale = true; DataSource.mode = 'cache'; S.fetched = c.fetchedAt; return c; }
     throw lastErr;
   }
@@ -496,7 +501,7 @@ function render() {
   if (!D) { app.innerHTML = S.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : `<div class="view">${empty('Podatkov ni mogoče pridobiti', esc(S.err || '') + '<br><br><button class="btn pri" data-act="refresh">Poskusi znova</button>')}</div>`; return; }
   if (!D.matches.length) { chrome(); app.innerHTML = `<div class="view">${empty('Za ' + (S.sex === 'Z' ? 'ženske' : 'moške') + ' še ni podatkov', 'Preglednice za to kategorijo se še niso naložile. Poskusi osvežiti ali preklopi kategorijo.')}</div>`; return; }
   const err = S.err ? `<div class="banner" role="alert">⚠️ ${esc(S.err)}</div>` : '';
-  const f = S.fetched ? `${DataSource.mode === 'live' || DataSource.mode === 'api' ? 'Podatki iz preglednic' : 'Zadnja sprememba v preglednicah'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
+  const f = S.fetched ? `${DataSource.mode === 'live' || DataSource.mode === 'api' ? 'Podatki iz preglednic' : DataSource.mode === 'cache' ? 'Zadnje uspešno branje na tej napravi' : 'Posnetek podatkov'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
   const ds = $('.days'), dl = ds ? ds.scrollLeft : null, y = scrollY, keep = !S.anim;
   app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${err}${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult, profile: vProfile })[S.route.v]()}<footer>${f}</footer></div>`;
   const d2 = $('.days'), on = d2 && d2.querySelector('.day.on');
