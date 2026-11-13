@@ -41,11 +41,12 @@ async function fetchAll(key) {
     }
     if (!c.tabs.length) throw new Error('V preglednici ' + id + ' ni zavihkov za kroge.');
     const q = new URLSearchParams(); c.tabs.forEach(t => q.append('ranges', `'${t.replace(/'/g, "''")}'`)); q.set('key', key);
-    const v = await gj(`${API}/${id}/values:batchGet?${q}`);
-    if (!v.valueRanges || v.valueRanges.length !== c.tabs.length) { tabNames.delete(id); throw new Error('Neujemanje zavihkov v ' + id + '.'); }
-    return { id, g, title: c.title, tabs: v.valueRanges.map((r, i) => ({ name: c.tabs[i], rows: r.values || [] })) };
+    q.set('prettyPrint', 'false');
+    const res = await fetch(`${API}/${id}/values:batchGet?${q}`), raw = await res.text(); /* besedilo, brez razčlenjevanja: prihrani procesorski čas */
+    if (!res.ok) { let m = 'Google API ' + res.status; try { m = JSON.parse(raw).error.message || m; } catch (e) { } tabNames.delete(id); throw new Error(m); }
+    return `{"id":${JSON.stringify(id)},"g":${JSON.stringify(g)},"title":${JSON.stringify(c.title)},"names":${JSON.stringify(c.tabs)},"raw":${raw}}`;
   }));
-  return JSON.stringify({ fetchedAt: new Date().toISOString(), docs });
+  return `{"fetchedAt":${JSON.stringify(new Date().toISOString())},"docs":[${docs.join(',')}]}`;
 }
 
 async function refresh(key) {
