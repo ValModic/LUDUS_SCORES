@@ -21,7 +21,7 @@ const FRESH_MS = 15000, STALE_MS = 60000, TABS_MS = 5 * 60000;
 const isRound = t => /\d+\.\s*KROG/i.test(t) && !/^(X\.|PRAZNO|TEST)/i.test(t);
 
 let mem = null;          /* { at, body } zadnji uspešen rezultat (velja za ta izolat) */
-let inflight = null;     /* skupna osvežitev, da več hkratnih zahtev ne kliče Googla večkrat */
+let lockUntil = 0;       /* da več zahtev hkrati ne zažene ozadnje osvežitve (navadna številka, ne obljuba) */
 const tabNames = new Map();
 
 async function gj(url) {
@@ -48,9 +48,10 @@ async function fetchAll(key) {
   return JSON.stringify({ fetchedAt: new Date().toISOString(), docs });
 }
 
-function refresh(key) {
-  if (!inflight) inflight = fetchAll(key).then(body => { mem = { at: Date.now(), body }; return body; }).finally(() => { inflight = null; });
-  return inflight;
+async function refresh(key) {
+  const body = await fetchAll(key);
+  mem = { at: Date.now(), body };
+  return body;
 }
 
 const reply0 = (body, status = 200, extra = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
@@ -64,7 +65,7 @@ async function handleSheets(ctx) {
   if (!key) return reply({ error: 'Manjka skrivnost GOOGLE_API_KEY v nastavitvah Cloudflare Workerja.' }, 500);
   const age = mem ? Date.now() - mem.at : Infinity;
   if (mem && age < FRESH_MS) return reply(mem.body);
-  if (mem && age < STALE_MS) { ctx.waitUntil(refresh(key).catch(() => { })); return reply(mem.body); }
+  if (mem && age < STALE_MS) { if (Date.now() >= lockUntil) { lockUntil = Date.now() + 10000; ctx.waitUntil(refresh(key).catch(() => { })); } return reply(mem.body); }
   try { return reply(await refresh(key)); }
   catch (e) {
     if (mem) return reply(mem.body, 200, { 'x-stale': '1' });
