@@ -15,6 +15,8 @@ const IDS = [
   ['1w6_Jq_6EOS7XT6hn4GFFvT0EHHJBJumJ10DWJmmr_to', 'Z'],
   ['1lTxytVBmor4WI23Vga2XZXprPGS1V9c3KcaS0a_eXO8', 'Z']
 ];
+/* strani, ki smejo brati /api/sheets iz brskalnika (GitHub Pages in lokalni preizkus) */
+const ALLOWED = ['https://valmodic.github.io', 'http://localhost:5176'];
 const FRESH_MS = 15000, STALE_MS = 60000, TABS_MS = 5 * 60000;
 const isRound = t => /\d+\.\s*KROG/i.test(t) && !/^(X\.|PRAZNO|TEST)/i.test(t);
 
@@ -51,13 +53,15 @@ function refresh(key) {
   return inflight;
 }
 
-const reply = (body, status = 200, extra = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+const reply0 = (body, status = 200, extra = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }
 });
 
 async function handleSheets(ctx) {
+  const origin = ctx.request.headers.get('origin'), cors = ALLOWED.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : { vary: 'Origin' };
+  const reply = (b, s, e) => reply0(b, s, { ...cors, ...e });
   const key = ctx.env && ctx.env.GOOGLE_API_KEY;
-  if (!key) return reply({ error: 'Manjka skrivnost GOOGLE_API_KEY v nastavitvah Cloudflare Pages.' }, 500);
+  if (!key) return reply({ error: 'Manjka skrivnost GOOGLE_API_KEY v nastavitvah Cloudflare Workerja.' }, 500);
   const age = mem ? Date.now() - mem.at : Infinity;
   if (mem && age < FRESH_MS) return reply(mem.body);
   if (mem && age < STALE_MS) { ctx.waitUntil(refresh(key).catch(() => { })); return reply(mem.body); }
