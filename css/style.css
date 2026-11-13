@@ -319,3 +319,6 @@ html,body{max-width:100%;overflow-x:hidden}
 .tf.up .ar { color: var(--win); } .tf.down .ar { color: var(--lose); }
 .tf.last { border-color: var(--ac); }
 .tf small { color: var(--tx3); font-size: 11px; line-height: 1.2; }
+
+/* opozorilo o podatkih je v nogi, ne na vrhu */
+.foot-warn { margin-bottom: 6px; color: var(--warn); font-size: 12.5px; line-height: 1.4; }
