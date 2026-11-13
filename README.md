@@ -25,9 +25,13 @@ Spletna aplikacija za rezultate in statistiko lige LUDUS v odbojki na mivki (mo�
 Dodaj `?date=2026-11-01` v naslov, da aplikacija misli, da je ta datum »danes«.
 
 ## Opombe
-- Ure tekem in igrišča so v preglednicah le za nekatere lige (6. liga nima ur). Aplikacija ne ve, ali tekma res teče: prva neodigrana tekma dneva je označena »Na vrsti«, tekme z minulo uro brez rezultata »Čaka rezultat«.
+- Ure tekem in igrišča so v preglednicah le za nekatere lige (6. liga nima ur). Aplikacija ne ve, ali tekma res teče: prva neodigrana tekma dneva je označena »Naslednja« (po razporedu, ne potrdilo, da se igra), tekme z minulo uro brez rezultata »Čaka rezultat«.
 - Izločilne tekme se pojavijo, ko so v preglednici znani pari.
 
 ## Moški / ženske (v3)
 
 V glavi je preklop **M / Ž** (izbira se zapomni). `data/sheets.json` vsebuje preglednice obeh kategorij (`g: "M"` / `"Z"`); skripta `scripts/update-sheets.js` bere vse (6 moških, 3 ženske). Pravila kategorij so v `js/model.js` (`SEX`): ženske imajo 3 lige, v 2. in 3. ligi so skupinske tekme na 2 seta (1:1 = neodločeno), 2. liga ima 10 ekip na podliga (izpadeta zadnji dve), 3. liga je najnižja (brez izpada).
+
+## Posodabljanje podatkov (Cloudflare Pages)
+
+Stran gostuje na Cloudflare Pages. Funkcija `functions/api/sheets.js` (naslov `/api/sheets`) bere Google preglednice in jih vrne aplikaciji (največ 15 do 60 s stare). Ključ `GOOGLE_API_KEY` je skrivnost v nastavitvah projekta (Settings → Variables and Secrets), ne v kodi. Če funkcija ni dosegljiva, aplikacija uporabi rezervno datoteko `data/sheets.json`. GitHub Actions ni več potreben.
