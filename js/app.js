@@ -68,6 +68,8 @@ async function loadLive() {
 const loadFrom = url => async () => {
   const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' }), j = await r.json(); /* ?t= obide predpomnilnik GitHub Pages (CDN drži datoteko do 10 min) */
   if (!r.ok || j.error) throw new Error(j.error || 'Napaka strežnika ' + r.status + '.');
+  /* Worker vrne surove odgovore Googla (names + raw); tukaj jih pretvorimo v zavihke */
+  if (j.docs) j.docs = j.docs.map(d => d.raw ? { id: d.id, g: d.g, title: d.title, tabs: d.names.map((n, i) => ({ name: n, rows: (d.raw.valueRanges && d.raw.valueRanges[i] && d.raw.valueRanges[i].values) || [] })) } : d);
   return j;
 };
 const readCache = () => { try { return JSON.parse(store.get('ludus_cache')); } catch (_) { return null; } };
