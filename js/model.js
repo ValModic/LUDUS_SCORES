@@ -49,6 +49,12 @@
       const mv = r => lv > 1 && r <= 2 ? 'up' : lv < cfg.maxLv && (lv === 1 ? r >= 5 : r >= size - 1) ? 'down' : 'same', pm = ms.filter(m => m.kind === 'p' || m.kind === 'o');
       pm.filter(m => m.winner).forEach(m => { const l = m.winner === m.a ? m.b : m.a, n = m.kind === 'o' ? 3 : +/\d+/.exec(m.lab)[0], ln = m.kind === 'o' ? 5 : n + 1; t.results[m.winner] = { league: lg, rank: n, move: mv(n) }; t.results[l] = { league: lg, rank: ln, move: mv(ln) }; });
       t.played = pm.length > 0 && pm.every(m => m.winner);
+      /* razvrstitev v skupini iz preglednice: seznam pod naslovom "(TRENUTNA) RAZVRSTITEV V SKUPINI A/B" (Excel upošteva svoja pravila za enakost) */
+      R.forEach((r, k) => (r || []).forEach((c, ci) => {
+        const h = typeof c === 'string' && /RAZVRSTITEV V SKUPINI\s+([AB])\b/i.exec(c); if (!h) return;
+        const ids = []; for (let q = k + 1; q < R.length; q++) { const v = (R[q] || [])[ci]; if (!isP(v)) break; ids.push(pid(v)); }
+        const g = t.groups.find(z => z.grp === h[1].toUpperCase()); if (g && ids.length) g.ordered = ids;
+      }));
       if (t.groups.some(g => g.ids.length)) tournaments.push(t);
     }));
     tournaments.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);

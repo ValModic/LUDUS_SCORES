@@ -68,7 +68,11 @@ function standings(t, grp) {
     if (m.draw) { A.d++; B.d++; A.pts++; B.pts++; } else { const w = m.winner === m.a ? A : B, l = w === A ? B : A; w.w++; l.l++; w.pts += 2; }
     m.sets.forEach(([x, y]) => { A.pd += x - y; B.pd += y - x; A.sd += x > y ? 1 : -1; B.sd += x > y ? -1 : 1; });
   });
-  return Object.values(st).sort((x, y) => y.pts - x.pts || y.sd - x.sd || y.pd - x.pd);
+  const rows = Object.values(st).sort((x, y) => y.pts - x.pts || y.sd - x.sd || y.pd - x.pd);
+  if (g.ordered && g.ordered.length) { /* vrstni red iz preglednice (Excel), neznani pari na konec po našem izračunu */
+    const ix = new Map(g.ordered.map((id, i) => [id, i])); rows.sort((a, b) => (ix.has(a.id) ? ix.get(a.id) : 99) - (ix.has(b.id) ? ix.get(b.id) : 99));
+  }
+  return rows;
 }
 
 /* napredek turnirja: faza + odigrane / vse */
