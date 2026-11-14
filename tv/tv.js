@@ -166,7 +166,16 @@
     if (lock === 'courts') return [list[0]]; if (lock === 'tables' && list[1]) return [list[1]];
     return list;
   }
-  function draw() { const s = screens[idx % screens.length] || { html: '', title: '' }; $('#screen').innerHTML = s.html; $('#title').textContent = s.title; }
+  /* imena parov čim večja: če se vsebina kartice ne prilega, pisavo korakoma zmanjšamo */
+  function fitCourts() {
+    document.querySelectorAll('.court').forEach(c => {
+      let s = 3.1; c.style.removeProperty('--vs');
+      while (c.scrollHeight > c.clientHeight + 1 && s > 1.9) { s = Math.round((s - 0.1) * 10) / 10; c.style.setProperty('--vs', s + 'rem'); }
+    });
+  }
+  function draw() { const s = screens[idx % screens.length] || { html: '', title: '' }; $('#screen').innerHTML = s.html; $('#title').textContent = s.title; fitCourts(); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCourts); /* ko se naložijo pisave, se mere spremenijo */
+  addEventListener('resize', fitCourts);
   function render() {
     screens = buildScreens(todays()); if (idx >= screens.length) idx = 0;
     draw(); $('#ticker').innerHTML = tickerHTML();

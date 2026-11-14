@@ -29,8 +29,8 @@ body { background: var(--bg); color: var(--tx); font: 500 1rem/1.35 var(--font);
 .now { display: flex; flex-direction: column; justify-content: center; gap: .4rem; min-height: 0; }
 .now small { font-size: 1.05rem; font-weight: 700; letter-spacing: .08em; color: var(--tx3); text-transform: uppercase; }
 .now small b { color: var(--tx); font-weight: 700; }
-.vs { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .9rem; font: 700 2.2rem/1.12 var(--display); }
-.vs i { font: 500 1.2rem var(--font); color: var(--tx3); font-style: normal; }
+.vs { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1rem; font: 700 var(--vs, 3.1rem)/1.1 var(--display); }
+.vs i { font: 500 1.35rem var(--font); color: var(--tx3); font-style: normal; }
 .now.done .vs { color: var(--tx2); }
 .now .last { font-size: 1.2rem; color: var(--tx2); }
 .next { display: flex; align-items: flex-start; gap: 1.1rem; padding-top: .55rem; border-top: .08rem solid var(--line); font-size: 1.2rem; color: var(--tx2); line-height: 1.3; }
