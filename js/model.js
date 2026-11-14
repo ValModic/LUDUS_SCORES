@@ -44,6 +44,17 @@
         const m = { id: t.id + '_' + k, tid: t.id, date, league: lg, grp, a, b, order: k++, time: String(r[1] || ''), court: /^\d(\/\d)?$/.test(String(r[3] || '').trim()) ? String(r[3]).trim() : '', sets: st, status: win || draw ? 'played' : 'scheduled', winner: win, draw, kind, lab }; ms.push(m); matches.push(m);
       });
       t.pending = pend; /* križne tekme z še neznanimi pari: [{ lab: '(A2):(B1)', time }] */
+      /* podvojene skupinske tekme (isti par dvakrat v skupini, ena brez rezultata): obdrži odigrano, prazen duplikat zavrži */
+      { const seen = new Map();
+        ms.filter(x => x.kind === 'g').forEach(x => {
+          const key = x.grp + '|' + [x.a, x.b].sort().join('|'), prev = seen.get(key);
+          if (!prev) { seen.set(key, x); return; }
+          const drop = prev.status === 'played' && x.status !== 'played' ? x : x.status === 'played' && prev.status !== 'played' ? prev : x.status !== 'played' ? x : null;
+          if (!drop) return; /* obe odigrani: pustimo obe */
+          if (drop === prev) seen.set(key, x);
+          const i = ms.indexOf(drop); if (i >= 0) ms.splice(i, 1);
+          const j = matches.indexOf(drop); if (j >= 0) matches.splice(j, 1);
+        }); }
       t.groups = ['A', 'B'].map(g => ({ league: lg, grp: g, ids: [...gid[g]], ordered: null }));
       const size = cfg.teams(lv); /* nominalno število ekip v ligi (ob odpovedi jih je v tabeli lahko manj): izpadeta zadnji dve */
       const mv = r => lv > 1 && r <= 2 ? 'up' : lv < cfg.maxLv && (lv === 1 ? r >= 5 : r >= size - 1) ? 'down' : 'same', pm = ms.filter(m => m.kind === 'p' || m.kind === 'o');
