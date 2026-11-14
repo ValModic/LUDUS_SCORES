@@ -134,7 +134,7 @@ function matchCard(m, today, isNext, own) {
   const st = matchStatus(m, today), played = m.status === 'played', mine = S.me && (m.a === S.me || m.b === S.me);
   const kind = m.kind === 'g' ? `Skupina ${m.grp}` : m.kind === 'x' ? 'Križni boj' : m.kind === 'o' ? 'Obstanek' : (m.lab ? m.lab.replace(/^za/i, 'Za') : 'Za mesto');
   const pend = isNext ? '<span class="pill ac" title="Prva neodigrana tekma po razporedu. Aplikacija ne ve, ali se že igra.">Naslednja</span>' : st === 'due' ? '<span class="pill warn">Čaka rezultat</span>' : st === 'missing' ? '<span class="pill">Brez rezultata</span>' : '<span class="pill">Prihaja</span>';
-  const upcoming = !played && (st === 'soon' || st === 'due'), crt = upcoming && m.court ? `<span class="crt" title="Igrišče ${esc(m.court)}">Igr. <b>${esc(m.court)}</b></span>` : '';
+  const showCourt = played ? m.date === today : (st === 'soon' || st === 'due'), crt = showCourt && m.court ? `<span class="crt" title="Igrišče ${esc(m.court)}">Igr. <b>${esc(m.court)}</b></span>` : '';
   const time = `<div class="mtime"><b>${esc(m.time || '–')}</b>${crt}</div>`;
   if (own && (m.a === own || m.b === own)) { /* tvoja tekma: ime para se ne ponavlja, samo nasprotnik in izid iz tvoje strani */
     const v = view(m, own), w = v.sets.filter(s => s[0] > s[1]).length, l = v.sets.filter(s => s[0] < s[1]).length;
