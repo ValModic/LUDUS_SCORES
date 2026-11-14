@@ -24,8 +24,14 @@ let mem = null;          /* { at, body } zadnji uspešen rezultat (velja za ta i
 let lockUntil = 0;       /* da več zahtev hkrati ne zažene ozadnje osvežitve (navadna številka, ne obljuba) */
 const tabNames = new Map();
 
+const TRANSIENT = new Set([429, 500, 502, 503, 504]);
+async function gfetch(url) {
+  let r = await fetch(url);
+  if (TRANSIENT.has(r.status)) { await new Promise(res => setTimeout(res, 400)); r = await fetch(url); }
+  return r;
+}
 async function gj(url) {
-  const r = await fetch(url), j = await r.json().catch(() => ({}));
+  const r = await gfetch(url), j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error((j.error && j.error.message) || 'Google API ' + r.status);
   return j;
 }
@@ -42,7 +48,7 @@ async function fetchAll(key) {
     if (!c.tabs.length) throw new Error('V preglednici ' + id + ' ni zavihkov za kroge.');
     const q = new URLSearchParams(); c.tabs.forEach(t => q.append('ranges', `'${t.replace(/'/g, "''")}'`)); q.set('key', key);
     q.set('prettyPrint', 'false');
-    const res = await fetch(`${API}/${id}/values:batchGet?${q}`), raw = await res.text(); /* besedilo, brez razčlenjevanja: prihrani procesorski čas */
+    const res = await gfetch(`${API}/${id}/values:batchGet?${q}`), raw = await res.text(); /* besedilo, brez razčlenjevanja: prihrani procesorski čas */
     if (!res.ok) { let m = 'Google API ' + res.status; try { m = JSON.parse(raw).error.message || m; } catch (e) { } tabNames.delete(id); throw new Error(m); }
     return `{"id":${JSON.stringify(id)},"g":${JSON.stringify(g)},"title":${JSON.stringify(c.title)},"names":${JSON.stringify(c.tabs)},"raw":${raw}}`;
   }));
