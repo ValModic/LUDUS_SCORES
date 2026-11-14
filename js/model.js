@@ -41,7 +41,7 @@
           if (wa > 1 || wb > 1) win = wa > wb ? a : b; else if (cfg.draws.includes(lv) && kind === 'g' && wa === 1 && wb === 1) draw = true; else st = [];
         } /* prazna celica ni 0; nedokončana tekma ni rezultat */
         if (kind === 'g') { gid[grp].add(a); gid[grp].add(b); }
-        const m = { id: t.id + '_' + k, tid: t.id, date, league: lg, grp, a, b, order: k++, time: String(r[1] || ''), sets: st, status: win || draw ? 'played' : 'scheduled', winner: win, draw, kind, lab }; ms.push(m); matches.push(m);
+        const m = { id: t.id + '_' + k, tid: t.id, date, league: lg, grp, a, b, order: k++, time: String(r[1] || ''), court: /^\d(\/\d)?$/.test(String(r[3] || '').trim()) ? String(r[3]).trim() : '', sets: st, status: win || draw ? 'played' : 'scheduled', winner: win, draw, kind, lab }; ms.push(m); matches.push(m);
       });
       t.pending = pend; /* križne tekme z še neznanimi pari: [{ lab: '(A2):(B1)', time }] */
       t.groups = ['A', 'B'].map(g => ({ league: lg, grp: g, ids: [...gid[g]], ordered: null }));
