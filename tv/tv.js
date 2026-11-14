@@ -2,7 +2,7 @@
    Parametri za preizkus: ?date=2026-11-15 (drug dan), ?screen=courts ali ?screen=tables (zaklenjen zaslon). */
 (() => {
   const API = 'https://ludus-scores.modic-val.workers.dev/api/sheets', FALLBACK = '../data/sheets.json', SITE = 'https://valmodic.github.io/LUDUS_SCORES/';
-  const REFRESH_MS = 20000, T_COURTS = 30000, T_TABLES = 15000, T_TICKER = 6000, MAX_TABLES = 8, TICKER_ROWS = 3, RELOAD_MS = 4 * 3600 * 1000;
+  const REFRESH_MS = 20000, T_COURTS = 30000, T_TABLES = 15000, T_TICKER = 9000, MAX_TABLES = 8, TICKER_ROWS = 3, RELOAD_MS = 4 * 3600 * 1000;
   const $ = s => document.querySelector(s), params = new URLSearchParams(location.search);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const minutes = s => { const m = /^(\d{1,2}):(\d\d)/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
