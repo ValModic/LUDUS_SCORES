@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LUDUS Scores · TV</title>
+<link rel="preconnect" href="https://ludus-scores.modic-val.workers.dev">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+<div id="tv">
+  <header class="hd">
+    <div class="brand"><i>🏐</i><span>LUDUS <b>Scores</b></span></div>
+    <div class="hr"><span id="clock"></span><span id="title"></span></div>
+  </header>
+  <main id="screen"></main>
+  <footer class="ft">
+    <div class="ft-t">ZADNJI<br>REZULTATI</div>
+    <div class="ft-l" id="ticker"></div>
+    <div class="ft-q"><span>Spremljaj svoj<br>rezultat.</span><div id="qr" aria-label="QR koda za LUDUS Scores"></div></div>
+    <div class="ft-s" id="status"></div>
+  </footer>
+</div>
+<script src="../js/model.js"></script>
+<script src="qrcode.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

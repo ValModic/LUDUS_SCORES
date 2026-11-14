@@ -37,3 +37,7 @@ V glavi je preklop **M / Ž** (izbira se zapomni). `data/sheets.json` vsebuje pr
 Stran gostuje kot Cloudflare Worker s statičnimi datotekami. `src/worker.js` odgovarja na `/api/sheets` (bere Google preglednice, rezultat je največ 15 do 60 s star), vse ostalo streže statična stran. Ključ `GOOGLE_API_KEY` je skrivnost v nastavitvah Workerja (Settings → Variables and Secrets, tip Secret), ne v kodi. Če funkcija ni dosegljiva, aplikacija uporabi rezervno datoteko `data/sheets.json`.
 
 Nastavitve gradnje v Cloudflare: *Build command* `mkdir -p public && cp -r index.html css js icons data manifest.webmanifest sw.js public/`, *Deploy command* `npx wrangler deploy`. Ime v `wrangler.jsonc` mora biti enako imenu projekta. GitHub Actions ni več potreben.
+
+## Televizija (`/tv`)
+
+Stran `tv/` je pregled za televizijo v dvorani (naslov `…/LUDUS_SCORES/tv/`). V aplikaciji ni povezave nanjo. Prikazuje samo današnje turnirje: zaslon **Pregled igrišč** (30 s) in zaslon **Tabele skupin** (15 s), spodaj stalno trak zadnjih rezultatov in QR koda, ki vodi na LUDUS Scores. Podatke bere z istega Workerja kot aplikacija vsakih 20 s. Za preizkus: `?date=2026-11-15` (drug dan), `?screen=courts` ali `?screen=tables` (zaklenjen zaslon). QR knjižnica `tv/qrcode.js` (qrcode-generator, MIT, Kazuhiko Arase) je shranjena lokalno.
