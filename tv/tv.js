@@ -62,24 +62,30 @@
   /* ---------- zaslon 1: igrišča ---------- */
   function courtsHTML(items) {
     const all = items.flatMap(it => it.ms.map(m => ({ ...it, m })));
-    const hasCourt = all.some(x => x.m.court);
-    const keyOf = x => hasCourt ? (x.m.court || '–') : x.t.id;
+    /* vsaka skupina igra na enem igrišču: če je igrišče vpisano pri nekaterih tekmah skupine, velja za vse */
+    const lane = new Map();
+    all.filter(x => x.m.kind === 'g' && x.m.court).forEach(x => { const k = x.sx + x.t.id + '|' + x.m.grp, c = lane.get(k) || {}; c[x.m.court] = (c[x.m.court] || 0) + 1; lane.set(k, c); });
+    const laneCourt = k => { const c = lane.get(k); return c ? Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] : ''; };
+    const courtOf = x => x.m.court || (x.m.kind === 'g' ? laneCourt(x.sx + x.t.id + '|' + x.m.grp) : '');
+    /* ključ kartice: igrišče, če je znano; sicer skupina turnirja (igrišče še ni vpisano) ali izločilni boji */
+    const keyOf = x => courtOf(x) ? 'c' + courtOf(x) : x.m.kind === 'g' ? 'L' + x.sx + x.t.id + '|' + x.m.grp : 'K' + x.sx + x.t.id;
     const groups = new Map(); all.forEach(x => { const k = keyOf(x); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
-    if (hasCourt && groups.size > 1) groups.delete('–');
-    const keys = [...groups.keys()].sort((a, b) => (parseFloat(a) || 99) - (parseFloat(b) || 99) || String(a).localeCompare(String(b)));
+    const rank = k => k[0] === 'c' ? [0, parseFloat(k.slice(1)) || 99, k] : k[0] === 'L' ? [1, 0, k] : [2, 0, k];
+    const keys = [...groups.keys()].sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]); });
     const tm = x => minutes(x.m.time) ?? 9999;
     const nm = (x, id) => esc(x.names.get(id) || '?');
     const lab = x => `${SEXL[x.sx]} · ${esc(lgName(x.m.league))} · ${esc(kindLab(x.m))}`;
     const cards = keys.map(k => {
       const list = groups.get(k).slice().sort((a, b) => tm(a) - tm(b) || a.m.order - b.m.order);
       const open = list.filter(x => x.m.status !== 'played'), played = list.filter(x => x.m.status === 'played');
-      const cur = open[0], nxt = open.slice(1, 3), last = played[played.length - 1];
-      const title = hasCourt ? `IGRIŠČE ${esc(k)}` : `${esc(SEXL[list[0].sx])} · ${esc(lgName(list[0].t.lg))}`;
+      const cur = open[0], nxt = open.slice(1, 3), last = played[played.length - 1], first = list[0];
+      const title = k[0] === 'c' ? `IGRIŠČE ${esc(k.slice(1))}` : k[0] === 'L' ? `SKUPINA ${esc(first.m.grp)}` : 'IZLOČILNI BOJI';
+      const head = k[0] === 'c' ? (cur ? lab(cur) : (last ? lab(last) : '')) : `${SEXL[first.sx]} · ${esc(lgName(first.m.league))}`;
       let body;
       if (cur) body = `<div class="now"><small>${cur.m.time ? `<b>${esc(cur.m.time)}</b> · ` : ''}Na vrsti po razporedu</small><div class="vs"><span>${nm(cur, cur.m.a)}</span><i>proti</i><span>${nm(cur, cur.m.b)}</span></div></div>`;
       else body = `<div class="now done"><small>Konec za danes</small>${last ? `<div class="last">Zadnja tekma: ${nm(last, last.m.a)} – ${nm(last, last.m.b)}</div>` : ''}</div>`;
-      const nextRow = nxt.length ? `<div class="next"><b>SLEDI</b><div class="nl">${nxt.map(x => `<div>${x.m.time ? `<span class="nt">${esc(x.m.time)}</span>` : ''}${nm(x, x.m.a)} – ${nm(x, x.m.b)}</div>`).join('')}</div></div>` : (cur ? `<div class="next"><b>SLEDI</b><span class="nt">zadnja tekma na tem igrišču</span></div>` : '<div></div>');
-      return `<section class="court"><div class="court-h"><h2>${title}</h2><span class="lab">${cur ? lab(cur) : (last ? lab(last) : '')}</span></div>${body}${nextRow}</section>`;
+      const nextRow = nxt.length ? `<div class="next"><b>SLEDI</b><div class="nl">${nxt.map(x => `<div>${x.m.time ? `<span class="nt">${esc(x.m.time)}</span>` : ''}${nm(x, x.m.a)} – ${nm(x, x.m.b)}</div>`).join('')}</div></div>` : (cur ? `<div class="next"><b>SLEDI</b><span class="nt">zadnja tekma</span></div>` : '<div></div>');
+      return `<section class="court"><div class="court-h"><h2>${title}</h2><span class="lab">${head}</span></div>${body}${nextRow}</section>`;
     });
     const cols = cards.length <= 1 ? 1 : cards.length <= 4 ? 2 : 3;
     return `<div class="courts" style="--cols:${cols}">${cards.join('')}</div>`;
@@ -103,7 +109,8 @@
         return `<tr class="${any && i < 2 ? 'top' : ''}"><td class="rk">${i + 1}</td><td class="nm">${esc(tb.names.get(r.id) || '?')}${mv === 'up' ? '<span class="mv up">▲</span>' : mv === 'down' ? '<span class="mv down">▼</span>' : ''}</td><td>${r.w}</td><td>${r.l}</td><td class="${r.sd > 0 ? 'pos' : r.sd < 0 ? 'neg' : ''}">${any ? sg(r.sd) : '–'}</td></tr>`;
       }).join('')}</tbody></table></section>`;
     }).join('');
-    return `<div class="tables" style="--cols:${cols}">${html}</div>`;
+    const dense = Math.max(...tables.map(tb => tb.rows.length)) >= 5; /* skupine s 5 ekipami: manjši razmiki, da spodnja vrstica ni stisnjena */
+    return `<div class="tables${dense ? ' dense' : ''}" style="--cols:${cols}">${html}</div>`;
   }
 
   /* ---------- brez turnirja ---------- */
