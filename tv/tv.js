@@ -61,6 +61,15 @@
   const kindLab = m => m.kind === 'g' ? `skupina ${m.grp}` : m.kind === 'x' ? 'križni boj' : m.kind === 'o' ? 'obstanek' : (m.lab || 'tekma za mesto').replace(/^za/i, 'Za').trim();
   const sg = n => (n > 0 ? '+' : '') + n;
 
+  /* zadnja tekma: zmagovalec prvi, rezultat po setih iz njegove strani (neodločeno: po vrstnem redu iz preglednice) */
+  function lastHTML(x) {
+    const m = x.m, nameOf = id => esc(x.names.get(id) || '?'), flip = m.winner === m.b, draw = !m.winner;
+    const w = flip ? m.b : m.a, l = flip ? m.a : m.b, sets = m.sets.map(s => flip ? [s[1], s[0]] : s);
+    const sw = sets.filter(s => s[0] > s[1]).length, sl = sets.filter(s => s[0] < s[1]).length;
+    const sc = sets.length > 1 ? `${sw}:${sl}` : (sets[0] ? sets[0].join(':') : '');
+    return `<div class="lastm"><small>Zadnja tekma</small><div class="vs"><span class="win">${nameOf(w)}</span>${sc ? `<b class="sc">${sc}</b>` : ''}<span class="lose">${nameOf(l)}</span></div>${sets.length > 1 || draw ? `<div class="sets">${sets.map(s => s.join(':')).join(' · ')}${draw ? ' · neodločeno' : ''}</div>` : ''}</div>`;
+  }
+
   /* ---------- zaslon 1: igrišča ---------- */
   function courtsHTML(items) {
     const all = items.flatMap(it => it.ms.map(m => ({ ...it, m })));
@@ -85,7 +94,7 @@
       const head = k[0] === 'c' ? (cur ? lab(cur) : (last ? lab(last) : '')) : `${SEXL[first.sx]} · ${esc(lgName(first.m.league))}`;
       let body;
       if (cur) body = `<div class="now"><small>${cur.m.time ? `<b>${esc(cur.m.time)}</b> · ` : ''}Na vrsti po razporedu</small><div class="vs"><span>${nm(cur, cur.m.a)}</span><i>proti</i><span>${nm(cur, cur.m.b)}</span></div></div>`;
-      else body = `<div class="now done"><small>Konec za danes</small>${last ? `<div class="last">Zadnja tekma: ${nm(last, last.m.a)} – ${nm(last, last.m.b)}</div>` : ''}</div>`;
+      else body = `<div class="now done"><small>Konec za danes</small>${last ? lastHTML(last) : ''}</div>`;
       const nextRow = nxt.length ? `<div class="next"><b>SLEDI</b><div class="nl">${nxt.map(x => `<div>${x.m.time ? `<span class="nt">${esc(x.m.time)}</span>` : ''}${nm(x, x.m.a)} – ${nm(x, x.m.b)}</div>`).join('')}</div></div>` : (cur ? `<div class="next"><b>SLEDI</b><span class="nt">zadnja tekma</span></div>` : '<div></div>');
       return `<section class="court"><div class="court-h"><h2>${title}</h2><span class="lab">${head}</span></div>${body}${nextRow}</section>`;
     });
