@@ -2,8 +2,10 @@
    Parametri za preizkus: ?date=2026-11-15 (drug dan), ?screen=courts ali ?screen=tables (zaklenjen zaslon). */
 (() => {
   const API = 'https://ludus-scores.modic-val.workers.dev/api/sheets', FALLBACK = '../data/sheets.json', SITE = 'https://valmodic.github.io/LUDUS_SCORES/';
-  const REFRESH_MS = 20000, T_COURTS = 30000, T_TABLES = 15000, T_TICKER = 9000, MAX_TABLES = 8, TICKER_ROWS = 3, RELOAD_MS = 4 * 3600 * 1000;
   const $ = s => document.querySelector(s), params = new URLSearchParams(location.search);
+  /* časi v sekundah iz povezave: ?igrisca=30&tabele=15&rezultati=9 (brez parametra veljajo privzete vrednosti) */
+  const sec = (k, def) => { const v = parseFloat(params.get(k)); return v >= 3 && v <= 600 ? v * 1000 : def; };
+  const REFRESH_MS = 20000, T_COURTS = sec('igrisca', 30000), T_TABLES = sec('tabele', 15000), T_TICKER = sec('rezultati', 9000), MAX_TABLES = 8, TICKER_ROWS = 3, RELOAD_MS = 4 * 3600 * 1000;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const minutes = s => { const m = /^(\d{1,2}):(\d\d)/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
   const todayISO = () => { const x = params.get('date'); if (x && /^\d{4}-\d\d-\d\d$/.test(x)) return x; const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
