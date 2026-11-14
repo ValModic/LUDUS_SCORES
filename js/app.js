@@ -104,7 +104,7 @@ async function refresh(manual) {
   const b = $('#rf'); if (b) b.classList.add('spin');
   try { DataSource.stale = false; RAW = await DataSource.load(); D = buildD(RAW); S.upd = new Date(); S.err = DataSource.stale ? 'Podatkov ni bilo mogoče osvežiti, prikazani so zadnji shranjeni.' : ((CFG.GOOGLE_API_KEY || CFG.API_ENDPOINT) && DataSource.mode === 'file' ? 'Živo branje preglednic ni uspelo, prikazan je posnetek podatkov (lahko je star).' : null); }
   catch (x) { S.err = x.message || 'Podatkov ni mogoče pridobiti.'; }
-  S.loading = false; if (!S.shown) { S.anim = true; S.shown = true; } render(); if (manual) setTimeout(() => { const b = $('#rf'); b && b.classList.remove('spin'); }, 300);
+  S.cached = false; S.loading = false; if (!S.shown) { S.anim = true; S.shown = true; } render(); if (manual) setTimeout(() => { const b = $('#rf'); b && b.classList.remove('spin'); }, 300);
 }
 
 /* ---------- usmerjanje (#/…) ---------- */
@@ -503,7 +503,7 @@ function render() {
   if (!D) { app.innerHTML = S.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : `<div class="view">${empty('Podatkov ni mogoče pridobiti', esc(S.err || '') + '<br><br><button class="btn pri" data-act="refresh">Poskusi znova</button>')}</div>`; return; }
   if (!D.matches.length) { chrome(); app.innerHTML = `<div class="view">${empty('Za ' + (S.sex === 'Z' ? 'ženske' : 'moške') + ' še ni podatkov', 'Preglednice za to kategorijo se še niso naložile. Poskusi osvežiti ali preklopi kategorijo.')}</div>`; return; }
   const err = S.err ? `<div class="foot-warn" role="status">⚠️ ${esc(S.err)}</div>` : '';
-  const f = S.fetched ? `${DataSource.mode === 'live' || DataSource.mode === 'api' ? 'Podatki iz preglednic' : DataSource.mode === 'cache' ? 'Zadnje uspešno branje na tej napravi' : 'Posnetek podatkov'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
+  const f = S.cached && S.fetched ? `Prikazani podatki iz ${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}, osvežujem …` : S.fetched ? `${DataSource.mode === 'live' || DataSource.mode === 'api' ? 'Podatki iz preglednic' : DataSource.mode === 'cache' ? 'Zadnje uspešno branje na tej napravi' : 'Posnetek podatkov'}:${new Date(S.fetched).toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · osvežitev vsakih ${CFG.REFRESH_MIN} min` : '';
   const ds = $('.days'), dl = ds ? ds.scrollLeft : null, y = scrollY, keep = !S.anim;
   app.innerHTML = `<div class="view${S.anim ? ' anim' : ''}">${({ home: vHome, pairs: vPairs, pair: vPair, compare: vCompare, elo: vElo, result: vResult, profile: vProfile })[S.route.v]()}<footer>${err}${f}</footer></div>`;
   const d2 = $('.days'), on = d2 && d2.querySelector('.day.on');
@@ -577,6 +577,9 @@ document.addEventListener('change', e => {
   if (t.dataset.el !== undefined) { S.el = t.value; render(); }
 });
 
-parseHash(); render(); refresh();
+parseHash();
+/* takoj pokaži zadnje podatke, shranjene v tej napravi, in jih v ozadju osveži (pri prvem obisku ostane čakalni zaslon) */
+{ const c = readCache(); if (c && c.docs && c.docs.length) { try { RAW = c; D = buildD(RAW); S.fetched = c.fetchedAt; S.upd = new Date(c.fetchedAt); S.loading = false; S.shown = true; S.anim = true; S.cached = true; DataSource.mode = 'cache'; } catch (e) { RAW = null; D = null; } } }
+render(); refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, CFG.REFRESH_MIN * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (!S.upd || Date.now() - S.upd > 30000)) refresh(); });
