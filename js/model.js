@@ -20,6 +20,7 @@
       if (!PM[id]) { PM[id] = { id, name: k.split(' / ').map(cap).join(' – ') }; pairs.push(PM[id]); }
       return id;
     };
+    const idOf = n => norm(String(n).split('=')[0].replace(/\*/g, '').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ').trim()).replace(/[^a-z0-9]+/g, '_');
     const isP = s => typeof s === 'string' && s.includes('/'), num = v => v === '' || v == null || isNaN(+v) ? null : +v;
     docs.forEach(doc => doc.tabs.forEach(tab => {
       const R = tab.rows, hd = R.slice(0, 4).map(r => (r && r[2]) || '').find(x => /LIGA/i.test(x)) || '';
@@ -59,6 +60,17 @@
       const size = cfg.teams(lv); /* nominalno število ekip v ligi (ob odpovedi jih je v tabeli lahko manj): izpadeta zadnji dve */
       const mv = r => lv > 1 && r <= 2 ? 'up' : lv < cfg.maxLv && (lv === 1 ? r >= 5 : r >= size - 1) ? 'down' : 'same', pm = ms.filter(m => m.kind === 'p' || m.kind === 'o');
       pm.filter(m => m.winner).forEach(m => { const l = m.winner === m.a ? m.b : m.a, n = m.kind === 'o' ? 3 : +/\d+/.exec(m.lab)[0], ln = m.kind === 'o' ? 5 : n + 1; t.results[m.winner] = { league: lg, rank: n, move: mv(n) }; t.results[l] = { league: lg, rank: ln, move: mv(ln) }; });
+      /* končna razvrstitev iz preglednice ("KONČNA RAZVRSTITEV EKIP"): vrstni red imen = mesto; velja tudi ob odpovedi, ko tekme za to mesto ni */
+      { const known = new Set([...gid.A, ...gid.B]);
+        R.forEach((r, k) => {
+          const h = r && r[2]; if (typeof h !== 'string' || !/KONČNA RAZVRSTITEV EKIP/i.test(h)) return;
+          let rank = 0;
+          for (let q = k + 1; q < R.length; q++) {
+            const v = (R[q] || [])[2]; if (!isP(v)) break; rank++;
+            const id = idOf(String(v).replace(/\(\s*odpoved\s*\)/i, ''));
+            if (known.has(id)) t.results[id] = { league: lg, rank, move: mv(rank) };
+          }
+        }); }
       t.played = pm.length > 0 && pm.every(m => m.winner);
       /* razvrstitev v skupini iz preglednice: seznam pod naslovom "(TRENUTNA) RAZVRSTITEV V SKUPINI A/B" (Excel upošteva svoja pravila za enakost) */
       R.forEach((r, k) => (r || []).forEach((c, ci) => {
