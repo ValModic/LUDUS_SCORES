@@ -154,7 +154,7 @@
     if (!res.length) return `<div class="r"><span>Rezultati se bodo pojavili po prvih odigranih tekmah.</span></div>`;
     const pages = Math.ceil(res.length / TICKER_ROWS), page = tick % pages, rows = res.slice(page * TICKER_ROWS, page * TICKER_ROWS + TICKER_ROWS);
     return rows.map(x => { const n = id => esc(x.names.get(id) || '?'), wa = x.m.winner === x.m.a, wb = x.m.winner === x.m.b;
-      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b>${esc(score(x.m))}</b></div>`; }).join('');
+      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b><span class="sc">${esc(score(x.m))}</span>${x.m.sets.length > 1 ? `<em class="ss">${x.m.sets.map(s => `<span>${esc(s.join(':'))}</span>`).join('')}</em>` : ''}</b></div>`; }).join('');
   }
 
   /* ---------- vrtenje zaslonov ---------- */

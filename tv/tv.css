@@ -96,3 +96,10 @@ body { background: var(--bg); color: var(--tx); font: 500 1rem/1.35 var(--font);
 .lastm .lose { color: var(--tx2); font-weight: 600; }
 .lastm .sc { color: var(--ac); font-size: 2.2rem; }
 .lastm .sets { font-size: 1.3rem; color: var(--tx2); font-variant-numeric: tabular-nums; }
+
+/* spodnji trak: rezultat v setih, nato točke po setih */
+.ft-l .r b { display: flex; align-items: baseline; gap: 1.2rem; }
+.ft-l .r b .ss { font: 600 1.25rem/1.1 var(--font); font-style: normal; color: var(--tx2); font-variant-numeric: tabular-nums; display: flex; gap: 1rem; }
+.ft-l .r b .ss i { display: none; }
+.ft-l .r b .sc { min-width: 3.2rem; text-align: right; }
+.ft-l .r b .ss { min-width: 13rem; justify-content: flex-start; }
