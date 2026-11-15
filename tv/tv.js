@@ -81,6 +81,9 @@
     const laneCourt = k => { const c = lane.get(k); return c ? Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] : ''; };
     const courtOf = x => x.m.court || (x.m.kind === 'g' ? laneCourt(x.sx + x.t.id + '|' + x.m.grp) : '');
     /* ključ kartice: igrišče, če je znano; sicer skupina turnirja (igrišče še ni vpisano) ali izločilni boji */
+    /* tekma brez igrišča (npr. predaja) ne dobi svoje kartice, če so na turnirju igrišča že vpisana; če jih še ni, ostanejo kartice po skupinah */
+    const hasCourt = new Set(all.filter(x => x.m.court).map(x => x.sx + x.t.id));
+    for (let i = all.length - 1; i >= 0; i--) if (!courtOf(all[i]) && hasCourt.has(all[i].sx + all[i].t.id)) all.splice(i, 1);
     const keyOf = x => courtOf(x) ? 'c' + courtOf(x) : x.m.kind === 'g' ? 'L' + x.sx + x.t.id + '|' + x.m.grp : 'K' + x.sx + x.t.id;
     const groups = new Map(); all.forEach(x => { const k = keyOf(x); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
     const rank = k => k[0] === 'c' ? [0, parseFloat(k.slice(1)) || 99, k] : k[0] === 'L' ? [1, 0, k] : [2, 0, k];
@@ -154,7 +157,7 @@
     if (!res.length) return `<div class="r"><span>Rezultati se bodo pojavili po prvih odigranih tekmah.</span></div>`;
     const pages = Math.ceil(res.length / TICKER_ROWS), page = tick % pages, rows = res.slice(page * TICKER_ROWS, page * TICKER_ROWS + TICKER_ROWS);
     return rows.map(x => { const n = id => esc(x.names.get(id) || '?'), wa = x.m.winner === x.m.a, wb = x.m.winner === x.m.b;
-      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b><span class="sc">${esc(score(x.m))}</span>${x.m.sets.length ? `<em class="ss">${x.m.sets.map(s => `<span>${esc(s.join(':'))}</span>`).join('')}</em>` : ''}</b></div>`; }).join('');
+      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b><span class="sc">${esc(score(x.m))}</span>${x.m.sets.length ? `<em class="ss">${x.m.sets.map(s => `<span>${esc(s.join(':'))}</span>`).join('')}${!x.m.court && x.m.kind !== 'g' && x.m.sets.length === 1 && Math.min(...x.m.sets[0]) === 0 ? '<span class="fw">predaja</span>' : ''}</em>` : ''}</b></div>`; }).join('');
   }
 
   /* ---------- vrtenje zaslonov ---------- */
