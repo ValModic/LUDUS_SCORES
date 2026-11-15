@@ -69,7 +69,7 @@
     const w = flip ? m.b : m.a, l = flip ? m.a : m.b, sets = m.sets.map(s => flip ? [s[1], s[0]] : s);
     const sw = sets.filter(s => s[0] > s[1]).length, sl = sets.filter(s => s[0] < s[1]).length;
     const sc = sets.length ? `${sw}:${sl}` : '';
-    return `<div class="lastm"><small>Zadnja tekma</small><div class="vs"><span class="win">${nameOf(w)}</span>${sc ? `<b class="sc">${sc}</b>` : ''}<span class="lose">${nameOf(l)}</span></div>${sets.length ? `<div class="sets">${sets.map(s => s.join(':')).join(' · ')}${draw ? ' · neodločeno' : ''}</div>` : ''}</div>`;
+    return `<div class="lastm"><small>Zadnja tekma</small><div class="vs"><span class="win">${nameOf(w)}</span>${sc ? `<b class="sc">${sc}</b>` : ''}<span class="lose">${nameOf(l)}</span></div>${sets.length ? `<div class="sets">${sets.map(s => s.join(':')).join(' · ')}${draw ? ' · neodločeno' : ''}${m.kind === 'p' && sets.length === 1 && Math.min(...sets[0]) === 0 && Math.max(...sets[0]) >= 15 ? ' · predaja' : ''}</div>` : ''}</div>`;
   }
 
   /* ---------- zaslon 1: igrišča ---------- */
