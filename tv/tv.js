@@ -97,7 +97,7 @@
       let body;
       if (cur) body = `<div class="now"><small>${cur.m.time ? `<b>${esc(cur.m.time)}</b> · ` : ''}Na vrsti po razporedu</small><div class="vs"><span>${nm(cur, cur.m.a)}</span><i>proti</i><span>${nm(cur, cur.m.b)}</span></div></div>`;
       else body = `<div class="now done"><small>Konec za danes</small>${last ? lastHTML(last) : ''}</div>`;
-      const nextRow = nxt.length ? `<div class="next"><b>SLEDI</b><div class="nl">${nxt.map(x => `<div>${x.m.time ? `<span class="nt">${esc(x.m.time)}</span>` : ''}${nm(x, x.m.a)} – ${nm(x, x.m.b)}</div>`).join('')}</div></div>` : (cur ? `<div class="next"><b>SLEDI</b><span class="nt">zadnja tekma</span></div>` : '<div></div>');
+      const nextRow = nxt.length ? `<div class="next"><b>SLEDI</b><div class="nl">${nxt.map(x => `<div>${x.m.time ? `<span class="nt">${esc(x.m.time)}</span>` : ''}${nm(x, x.m.a)} <span class="vsx">:</span> ${nm(x, x.m.b)}</div>`).join('')}</div></div>` : (cur ? `<div class="next"><b>SLEDI</b><span class="nt">zadnja tekma</span></div>` : '<div></div>');
       return `<section class="court"><div class="court-h"><h2>${title}</h2><span class="lab">${head}</span></div>${body}${nextRow}</section>`;
     });
     const cols = cards.length <= 1 ? 1 : cards.length <= 4 ? 2 : 3;

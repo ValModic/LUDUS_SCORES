@@ -106,3 +106,5 @@ body { background: var(--bg); color: var(--tx); font: 500 1rem/1.35 var(--font);
 
 /* pozdrav v glavi */
 .wish { flex: 1 1 0; min-width: 0; text-align: center; font: 600 1.7rem/1 var(--display); color: var(--ac); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1.5rem; }
+.wish { font-family: var(--font); font-weight: 700; letter-spacing: .01em; }
+.next .vsx { color: var(--ac); font-weight: 700; margin: 0 .5rem; }
