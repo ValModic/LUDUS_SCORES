@@ -68,8 +68,8 @@
     const m = x.m, nameOf = id => esc(x.names.get(id) || '?'), flip = m.winner === m.b, draw = !m.winner;
     const w = flip ? m.b : m.a, l = flip ? m.a : m.b, sets = m.sets.map(s => flip ? [s[1], s[0]] : s);
     const sw = sets.filter(s => s[0] > s[1]).length, sl = sets.filter(s => s[0] < s[1]).length;
-    const sc = sets.length > 1 ? `${sw}:${sl}` : (sets[0] ? sets[0].join(':') : '');
-    return `<div class="lastm"><small>Zadnja tekma</small><div class="vs"><span class="win">${nameOf(w)}</span>${sc ? `<b class="sc">${sc}</b>` : ''}<span class="lose">${nameOf(l)}</span></div>${sets.length > 1 || draw ? `<div class="sets">${sets.map(s => s.join(':')).join(' · ')}${draw ? ' · neodločeno' : ''}</div>` : ''}</div>`;
+    const sc = sets.length ? `${sw}:${sl}` : '';
+    return `<div class="lastm"><small>Zadnja tekma</small><div class="vs"><span class="win">${nameOf(w)}</span>${sc ? `<b class="sc">${sc}</b>` : ''}<span class="lose">${nameOf(l)}</span></div>${sets.length ? `<div class="sets">${sets.map(s => s.join(':')).join(' · ')}${draw ? ' · neodločeno' : ''}</div>` : ''}</div>`;
   }
 
   /* ---------- zaslon 1: igrišča ---------- */
@@ -147,14 +147,14 @@
     }
     return res.sort((a, b) => (b.m.date < a.m.date ? -1 : b.m.date > a.m.date ? 1 : 0) || (minutes(b.m.time) ?? 0) - (minutes(a.m.time) ?? 0) || b.m.order - a.m.order).slice(0, 18);
   }
-  const score = m => { if (m.sets.length > 1) { const a = m.sets.filter(s => s[0] > s[1]).length, b = m.sets.filter(s => s[0] < s[1]).length; return `${a}:${b}`; } return m.sets.length ? m.sets[0].join(':') : ''; };
+  const score = m => { if (m.sets.length) { const a = m.sets.filter(s => s[0] > s[1]).length, b = m.sets.filter(s => s[0] < s[1]).length; return `${a}:${b}`; } return m.sets.length ? m.sets[0].join(':') : ''; };
   let tick = 0;
   function tickerHTML() {
     const res = recentResults();
     if (!res.length) return `<div class="r"><span>Rezultati se bodo pojavili po prvih odigranih tekmah.</span></div>`;
     const pages = Math.ceil(res.length / TICKER_ROWS), page = tick % pages, rows = res.slice(page * TICKER_ROWS, page * TICKER_ROWS + TICKER_ROWS);
     return rows.map(x => { const n = id => esc(x.names.get(id) || '?'), wa = x.m.winner === x.m.a, wb = x.m.winner === x.m.b;
-      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b><span class="sc">${esc(score(x.m))}</span>${x.m.sets.length > 1 ? `<em class="ss">${x.m.sets.map(s => `<span>${esc(s.join(':'))}</span>`).join('')}</em>` : ''}</b></div>`; }).join('');
+      return `<div class="r"><span><span class="tg">${x.sx === 'Z' ? 'Ž' : 'M'} ${esc(String(x.m.league).includes('.') ? x.m.league : x.m.league + '.')}</span><span class="${wa ? 'w' : ''}">${n(x.m.a)}</span> / <span class="${wb ? 'w' : ''}">${n(x.m.b)}</span></span><b><span class="sc">${esc(score(x.m))}</span>${x.m.sets.length ? `<em class="ss">${x.m.sets.map(s => `<span>${esc(s.join(':'))}</span>`).join('')}</em>` : ''}</b></div>`; }).join('');
   }
 
   /* ---------- vrtenje zaslonov ---------- */
