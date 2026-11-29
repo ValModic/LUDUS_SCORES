@@ -22,11 +22,24 @@
     };
     const idOf = n => norm(String(n).split('=')[0].replace(/\*/g, '').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ').trim()).replace(/[^a-z0-9]+/g, '_');
     const isP = s => typeof s === 'string' && s.includes('/'), num = v => v === '' || v == null || isNaN(+v) ? null : +v;
-    docs.forEach(doc => doc.tabs.forEach(tab => {
+    /* zavihek → liga in krog. Oznaka lige iz imena zavihka (6.A - 2. KROG …) ima prednost pred napisom v glavi, ki ga organizator pri kopiji zavihka včasih ne popravi */
+    const tabInfo = tab => {
       const R = tab.rows, hd = R.slice(0, 4).map(r => (r && r[2]) || '').find(x => /LIGA/i.test(x)) || '';
       const h = /(\d)(?:\.([AB]))?\.?\s*LIGA\s*_\s*(\d+)\.\s*KROG/i.exec(hd), d = /\((\d+)\.\s*(\d+)\.\)/.exec(tab.name);
-      if (!h || !d) return; /* preskoči predloge (X. LIGA) in pomožne zavihke */
-      const lg = h[1] + (h[2] ? '.' + h[2].toUpperCase() : ''), lv = +h[1], mo = +d[2], date = `${mo >= 9 ? SEASON_YEAR : SEASON_YEAR + 1}-${String(mo).padStart(2, '0')}-${String(+d[1]).padStart(2, '0')}`;
+      if (!h || !d) return null; /* preskoči predloge (X. LIGA) in pomožne zavihke */
+      const nm = /^\s*(\d)\.([AB])\b/i.exec(tab.name), lg = nm ? nm[1] + '.' + nm[2].toUpperCase() : h[1] + (h[2] ? '.' + h[2].toUpperCase() : '');
+      return { R, h, d, lg, key: lg + '_' + h[3] };
+    };
+    /* več zavihkov za isti turnir (npr. "…_2" po spremembi skupin): obdržimo tistega z največ vpisanimi rezultati, ob izenačenju poznejšega */
+    const best = new Map();
+    docs.forEach(doc => doc.tabs.forEach(tab => {
+      const ti = tabInfo(tab); if (!ti) return;
+      const n = ti.R.filter(r => r && /^\(\d\)-\(\d\)$/.test(String(r[4] || '').trim()) && (String(r[6] == null ? '' : r[6]) !== '' || String(r[8] == null ? '' : r[8]) !== '')).length, cur = best.get(ti.key);
+      if (!cur || n >= cur.n) best.set(ti.key, { tab, n });
+    }));
+    docs.forEach(doc => doc.tabs.forEach(tab => {
+      const ti = tabInfo(tab); if (!ti || best.get(ti.key).tab !== tab) return; /* nadomeščene zavihke preskočimo */
+      const R = ti.R, h = ti.h, d = ti.d, lg = ti.lg, lv = +h[1], mo = +d[2], date = `${mo >= 9 ? SEASON_YEAR : SEASON_YEAR + 1}-${String(mo).padStart(2, '0')}-${String(+d[1]).padStart(2, '0')}`;
       const t = { id: lg + '_' + h[3], lg, date, name: h[3] + '. krog', played: false, groups: [], results: {} }, gid = { A: new Set(), B: new Set() }, ms = [];
       R.slice(2, 9).forEach(r => { if (!r) return; if (isP(r[2])) gid.A.add(pid(r[2])); if (isP(r[9])) gid.B.add(pid(r[9])); });
       let grp = 'A', k = 0; const pend = [];
