@@ -317,6 +317,51 @@ function installCard() {
   return `<div class="sec"><div class="sec-h"><h2>Namesti aplikacijo</h2></div><div class="card">${body}</div></div>`;
 }
 
+/* ---------- obvestila (Web Push): naprava se prijavi pri Workerju, ta pošlje obvestilo, ko je par na vrsti ---------- */
+const PUSH_URL = (CFG.API_ENDPOINT || '').replace(/\/sheets$/, '/push');
+const pushOK = () => !!(CFG.PUSH_PUBLIC && PUSH_URL && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol !== 'file:');
+const pushIds = () => ['M', 'Z'].flatMap(x => [store.get(meKey(x)), ...loadFol(x)].filter(Boolean).map(id => x + ':' + id));
+const urlB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+S.pm = { on: false, busy: false, msg: '', sig: '' };
+async function pushPost(path, sub) {
+  const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub, ids: pushIds() }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Strežnik je vrnil napako ' + r.status); return j;
+}
+async function pushSub() { try { return await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (e) { return null; } }
+async function pushState() { if (!pushOK()) return; const s = await pushSub(); S.pm.on = !!s && Notification.permission === 'granted'; S.pm.sig = S.pm.on ? pushIds().join() : ''; render(); }
+function pushSync() { /* ob spremembi izbranih parov javi strežniku nov seznam */
+  if (!S.pm.on || S.pm.busy) return; const sig = pushIds().join(); if (sig === S.pm.sig) return; S.pm.sig = sig;
+  pushSub().then(s => s && pushPost('/sub', s.toJSON())).catch(() => { S.pm.sig = ''; });
+}
+async function pushToggle() {
+  S.pm.busy = true; S.pm.msg = ''; render(); let made = null;
+  try {
+    let s = await pushSub();
+    if (s) { await pushPost('/unsub', s.toJSON()).catch(() => { }); await s.unsubscribe(); S.pm.on = false; S.pm.sig = ''; S.pm.msg = 'Obvestila so izklopljena.'; }
+    else {
+      if (await Notification.requestPermission() !== 'granted') throw new Error('Obvestila so v brskalniku blokirana. Dovoli jih v nastavitvah strani.');
+      s = made = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.PUSH_PUBLIC) });
+      await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.sig = pushIds().join(); S.pm.msg = 'Obvestila so vklopljena.';
+    }
+  } catch (e) { if (made) made.unsubscribe().catch(() => { }); S.pm.msg = e.message || 'Ni uspelo.'; }
+  S.pm.busy = false; render();
+}
+async function pushTest() {
+  S.pm.busy = true; S.pm.msg = ''; render();
+  try { const s = await pushSub(); if (!s) throw new Error('Obvestila niso vklopljena.'); await pushPost('/test', s.toJSON()); S.pm.msg = 'Poslano. Obvestilo mora priti v nekaj sekundah.'; }
+  catch (e) { S.pm.msg = e.message || 'Ni uspelo.'; }
+  S.pm.busy = false; render();
+}
+function pushCard() {
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua); let body;
+  if (!pushOK()) body = ios && !isStandalone() ? '<p class="mut sm">Na iPhonu obvestila delujejo, ko je aplikacija dodana na začetni zaslon (glej Namesti aplikacijo). Odpri jo od tam in vklopi obvestila.</p>' : CFG.PUSH_PUBLIC ? '<p class="mut sm">Ta brskalnik obvestil ne podpira.</p>' : '';
+  else {
+    const n = new Set(pushIds().filter(x => x.startsWith(S.sex + ':'))).size, m = S.pm.msg ? `<p class="sm" role="status" style="margin-top:10px">${esc(S.pm.msg)}</p>` : '';
+    body = `<p class="mut sm">Sporočimo ti, ko je tvoj par ali spremljani par kmalu na vrsti in ko je čas za igrišče.${n ? '' : ' Najprej izberi svoj par.'}</p><div class="btnrow"><button class="btn ${S.pm.on ? '' : 'pri'}" data-act="pushtoggle" ${S.pm.busy ? 'disabled' : ''}>${S.pm.on ? 'Izklopi obvestila' : 'Vklopi obvestila'}</button>${S.pm.on ? `<button class="btn" data-act="pushtest" ${S.pm.busy ? 'disabled' : ''}>Testno obvestilo</button>` : ''}</div>${m}`;
+  }
+  return body ? `<div class="sec"><div class="sec-h"><h2>Obvestila</h2></div><div class="card">${body}</div></div>` : '';
+}
+
 /* ---------- pogled: profil (moj par) ---------- */
 function meList(q) {
   const t = norm(q).split(' ').filter(Boolean), r = t.length ? D.pairs.filter(p => t.every(x => norm(p.name).includes(x))) : D.pairs.slice().sort((a, b) => a.name.localeCompare(b.name, 'sl'));
@@ -325,11 +370,11 @@ function meList(q) {
 function vProfile() {
   const me = S.me && P(S.me) ? S.me : null, cat = S.sex === 'Z' ? 'Ženske' : 'Moški';
   if (!me) return `<h1>Profil</h1><p class="mut" style="margin:6px 0 18px">Izberi svoj par (${cat}). Tu boš imel vedno pri roki svoj naslednji turnir, formo in rezultate za deljenje.</p>
-  <input class="inp" data-q="me" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Izbira para" value="${esc(S.pq)}"><div class="sugs" id="sugs">${meList(S.pq)}</div>${installCard()}`;
+  <input class="inp" data-q="me" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Izbira para" value="${esc(S.pq)}"><div class="sugs" id="sugs">${meList(S.pq)}</div>${pushCard()}${installCard()}`;
   let h = vPair(me, true);
   const fol = S.fol.filter(x => x !== me && P(x));
   h += `<div class="sec"><div class="sec-h"><h2>Spremljani pari</h2><button class="btn" data-act="addfol">Dodaj par</button></div><div class="card">${fol.length ? fol.map(x => `<div class="row"><div><div style="font-weight:600">${pairBtn(x)}</div><div class="xs mut3">${esc(lgName(curLeague(x) || '?'))}</div></div><button class="btn" data-unfollow="${esc(x)}">Odstrani</button></div>`).join('') : '<p class="mut sm">Dodaj prijatelje ali nasprotnike, njihove tekme boš videl v načinu Moj par.</p>'}</div></div>`;
-  h += installCard();
+  h += pushCard() + installCard();
   return h;
 }
 
@@ -526,6 +571,7 @@ function chrome() {
   $('#bnav').innerHTML = TABS.map(tab).join('');
 }
 function render() {
+  pushSync();
   if (S.route.v === 'result' && RAW && S.route.sex !== S.sex) setSex(S.route.sex);
   charts.forEach(c => c.destroy()); charts = []; chrome();
   const app = $('#app');
@@ -597,6 +643,8 @@ document.addEventListener('click', e => {
   else if (t.dataset.act === 'invoff') { store.set('ludus_invite_off', '1'); render(); }
   else if (t.dataset.act === 'unme') { S.me = null; store.del(meKey(S.sex)); S.pq = ''; render(); }
   else if (t.dataset.act === 'install') installApp();
+  else if (t.dataset.act === 'pushtoggle') pushToggle();
+  else if (t.dataset.act === 'pushtest') pushTest();
   else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
   else if (t.dataset.act === 'refresh') refresh(true);
   else if (t.dataset.act === 'theme') { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('ludus_theme', n); render(); }
@@ -612,6 +660,6 @@ document.addEventListener('change', e => {
 parseHash();
 /* takoj pokaži zadnje podatke, shranjene v tej napravi, in jih v ozadju osveži (pri prvem obisku ostane čakalni zaslon) */
 { const c = readCache(); if (c && c.docs && c.docs.length) { try { RAW = c; D = buildD(RAW); S.fetched = c.fetchedAt; S.upd = new Date(c.fetchedAt); S.loading = false; S.shown = true; S.anim = true; S.cached = true; DataSource.mode = 'cache'; } catch (e) { RAW = null; D = null; } } }
-render(); refresh();
+render(); refresh(); pushState();
 setInterval(() => { if (!document.hidden) refresh(); }, CFG.REFRESH_MIN * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (!S.upd || Date.now() - S.upd > 30000)) refresh(); });
