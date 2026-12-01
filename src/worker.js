@@ -3,6 +3,8 @@
    - GOOGLE_API_KEY je skrivnost v nastavitvah Cloudflare Pages (nikoli v kodi).
    - Rezultat se kratko hrani v pomnilniku: do 15 s star se vrne takoj, do 60 s star se vrne takoj
      in se v ozadju osveži, starejši se prebere znova. Če Google odpove, se vrne zadnji znani rezultat. */
+import LudusModel from '../js/model.js';
+import { computeEvents, message } from './notify.js';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const IDS = [
   ['1QQPWH7mWrXT3Ps5hj54lgqTwiOK2XcDL6GjuTlIysSk', 'M'],
@@ -144,11 +146,75 @@ async function handlePush(request, env, url) {
   return reply({ error: 'Neznana pot.' }, 404);
 }
 
+/* ---------- samodejna obvestila (cron, vsako minuto) ----------
+   Prebere samo današnje zavihke, izračuna vrste na igriščih (src/notify.js) in pošlje še neposlana obvestila.
+   Poslana obvestila si zapomni v KV (d:…), da vsako pride samo enkrat. */
+const todayLJ = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Ljubljana', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { iso: `${p.year}-${p.month}-${p.day}`, day: +p.day, mon: +p.month, min: +p.hour * 60 + +p.minute };
+};
+async function fetchToday(key, day, mon) {
+  const now = Date.now(), k = encodeURIComponent(key);
+  const out = await Promise.all(IDS.map(async ([id, g]) => {
+    let c = tabNames.get(id);
+    if (!c || now - c.at > TABS_MS) {
+      const meta = await gj(`${API}/${id}?fields=properties.title,sheets.properties.title&key=${k}`);
+      c = { at: now, title: meta.properties.title, tabs: (meta.sheets || []).map(s => s.properties.title).filter(isRound) }; tabNames.set(id, c);
+    }
+    const tabs = c.tabs.filter(t => { const d = /\((\d+)\.\s*(\d+)\.\)/.exec(t); return d && +d[1] === day && +d[2] === mon; });
+    if (!tabs.length) return null;
+    const q = new URLSearchParams(); tabs.forEach(t => q.append('ranges', `'${t.replace(/'/g, "''")}'`)); q.set('key', key); q.set('prettyPrint', 'false');
+    const j = await gj(`${API}/${id}/values:batchGet?${q}`);
+    return { g, tabs: (j.valueRanges || []).map((r, i) => ({ name: tabs[i], rows: r.values || [] })) };
+  }));
+  return out.filter(Boolean);
+}
+async function todayMatches(env, t) {
+  const docs = await fetchToday(env.GOOGLE_API_KEY, t.day, t.mon), all = [];
+  ['M', 'Z'].forEach(s => {
+    const d = docs.filter(x => x.g === s); if (!d.length) return;
+    const m = LudusModel.buildFromSheets(d, LudusModel.SEX[s]), nm = Object.fromEntries(m.pairs.map(p => [p.id, p.name]));
+    m.matches.filter(x => x.date === t.iso).forEach(x => all.push({ ...x, sex: s, names: [nm[x.a], nm[x.b]] }));
+  });
+  return all;
+}
+const doneMem = new Set();
+async function runNotify(env) {
+  if (!env.PUSH || !env.VAPID_PRIVATE_JWK || !env.GOOGLE_API_KEY) return;
+  const t = todayLJ(), { events } = computeEvents(await todayMatches(env, t), t.min);
+  const fresh = [];
+  for (const e of events) {
+    const dk = `d:${e.sex}:${t.iso}:${e.a}:${e.b}:${e.type}`.slice(0, 500);
+    if (doneMem.has(dk) || await env.PUSH.get(dk)) { doneMem.add(dk); continue; }
+    fresh.push({ e, dk });
+  }
+  if (!fresh.length) return;
+  const subs = []; let cursor;
+  do { const l = await env.PUSH.list({ prefix: 's:', cursor }); cursor = l.list_complete ? undefined : l.cursor; for (const k of l.keys) { const r = await env.PUSH.get(k.name, 'json'); if (r) subs.push({ k: k.name, r }); } } while (cursor);
+  let budget = 28; /* brezplačni načrt dovoli 50 zunanjih zahtev na zagon */
+  for (const { e, dk } of fresh) {
+    const targets = subs.filter(s => (s.r.ids || []).some(i => i === e.sex + ':' + e.a || i === e.sex + ':' + e.b));
+    if (targets.length > budget) break; /* ostane za naslednjo minuto */
+    await env.PUSH.put(dk, '1', { expirationTtl: 2 * 86400 }); doneMem.add(dk);
+    const msg = { ...message(e), tag: `m:${e.sex}:${e.a}:${e.b}`, url: './#/mine' };
+    await Promise.all(targets.map(async s => {
+      budget--; const ok = await sendPush(env, s.r.sub, msg, 600).catch(() => null);
+      if (ok === false) await env.PUSH.delete(s.k);
+    }));
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/sheets' && request.method === 'GET') return handleSheets({ request, env, waitUntil: p => ctx.waitUntil(p) });
+    if (url.pathname === '/api/push/preview' && request.method === 'GET') { /* brez pošiljanja: pokaže vrste in dogodke (?date=2026-11-15&time=10:30 za simulacijo) */
+      const t = todayLJ(), d = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.exec(url.searchParams.get('date') || ''), tm = /^([0-9]{1,2}):([0-9]{2})$/.exec(url.searchParams.get('time') || '');
+      if (d) { const p = d[0].split('-'); t.iso = d[0]; t.mon = +p[1]; t.day = +p[2]; } if (tm) t.min = +tm[1] * 60 + +tm[2];
+      try { return reply0({ date: t.iso, minute: t.min, ...computeEvents(await todayMatches(env, t), t.min) }); } catch (e) { return reply0({ error: String(e.message || e) }, 502); }
+    }
     if (url.pathname.startsWith('/api/push/')) return handlePush(request, env, url);
     return env.ASSETS.fetch(request);
-  }
+  },
+  async scheduled(event, env, ctx) { ctx.waitUntil(runNotify(env).catch(e => console.log('notify: ' + (e && e.message)))); }
 };
