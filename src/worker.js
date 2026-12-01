@@ -80,10 +80,74 @@ async function handleSheets(ctx) {
   }
 }
 
+/* ---------- obvestila (Web Push) ----------
+   Spremenljivke Workerja: VAPID_PUBLIC (navadna), VAPID_PRIVATE_JWK (skrivnost), vezava KV z imenom PUSH.
+   V KV je vsaka naprava en zapis: s:<kontrolna vsota naslova> = { sub, ids:['M:priimek-priimek', ...], at } */
+const SUBJECT = 'https://valmodic.github.io/LUDUS_SCORES/';
+const enc = new TextEncoder();
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; a.forEach(x => { o.set(x, p); p += x.length; }); return o; };
+async function subKey(endpoint) { return 's:' + b64u(await crypto.subtle.digest('SHA-256', enc.encode(endpoint))); }
+
+async function vapidAuth(env, endpoint) {
+  const jwk = JSON.parse(env.VAPID_PRIVATE_JWK);
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: SUBJECT })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
+}
+/* šifriranje vsebine po RFC 8291 (aes128gcm) */
+async function encrypt(sub, payload) {
+  const ua = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const secret = await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256);
+  const hk = (ikm, salt, info, bits) => crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']).then(k => crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, bits));
+  const ikm = new Uint8Array(await hk(new Uint8Array(secret), auth, cat(enc.encode('WebPush: info\0'), ua, asPub), 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hk(ikm, salt, enc.encode('Content-Encoding: aes128gcm\0'), 128), nonce = await hk(ikm, salt, enc.encode('Content-Encoding: nonce\0'), 96);
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, cat(enc.encode(JSON.stringify(payload)), new Uint8Array([2]))));
+  return cat(salt, new Uint8Array([0, 0, 0x10, 0, 65]), asPub, ct);
+}
+/* vrne true = poslano, false = naprava ne obstaja več (zapis se zbriše), null = začasna napaka */
+async function sendPush(env, sub, payload, ttl = 3600) {
+  const r = await fetch(sub.endpoint, { method: 'POST', headers: { authorization: await vapidAuth(env, sub.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(ttl), urgency: 'high' }, body: await encrypt(sub, payload) });
+  if (r.ok) return true;
+  return r.status === 404 || r.status === 410 ? false : null;
+}
+
+async function handlePush(request, env, url) {
+  const origin = request.headers.get('origin'), cors = ALLOWED.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' } : { vary: 'Origin' };
+  const reply = (b, s = 200) => reply0(b, s, cors);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (request.method !== 'POST') return reply({ error: 'Napačna metoda.' }, 405);
+  if (!env.PUSH || !env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return reply({ error: 'Obvestila na strežniku še niso nastavljena.' }, 501);
+  let j; try { j = await request.json(); } catch (e) { return reply({ error: 'Neveljavna zahteva.' }, 400); }
+  const sub = j && j.sub; if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return reply({ error: 'Neveljavna naročnina.' }, 400);
+  const k = await subKey(sub.endpoint), path = url.pathname;
+  if (path === '/api/push/unsub') { await env.PUSH.delete(k); return reply({ ok: true }); }
+  const ids = (Array.isArray(j.ids) ? j.ids : []).filter(s => typeof s === 'string' && /^[MZ]:.{1,80}$/.test(s)).slice(0, 40);
+  if (path === '/api/push/sub') { await env.PUSH.put(k, JSON.stringify({ sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, ids, at: Date.now() }), { expirationTtl: 60 * 86400 }); return reply({ ok: true }); }
+  if (path === '/api/push/test') {
+    const rec = await env.PUSH.get(k, 'json'); if (!rec) return reply({ error: 'Naprava ni prijavljena.' }, 404);
+    if (rec.lastTest && Date.now() - rec.lastTest < 10000) return reply({ error: 'Počakaj nekaj sekund.' }, 429);
+    rec.lastTest = Date.now(); await env.PUSH.put(k, JSON.stringify(rec), { expirationTtl: 60 * 86400 });
+    const ok = await sendPush(env, rec.sub, { title: 'LUDUS Scores', body: 'Obvestila delujejo. Sporočili ti bomo, kdaj si na vrsti.', tag: 'test', url: './#/mine' });
+    if (ok === false) { await env.PUSH.delete(k); return reply({ error: 'Naprava ni več dosegljiva. Obvestila vklopi znova.' }, 410); }
+    return ok ? reply({ ok: true }) : reply({ error: 'Pošiljanje ni uspelo.' }, 502);
+  }
+  return reply({ error: 'Neznana pot.' }, 404);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/sheets' && request.method === 'GET') return handleSheets({ request, env, waitUntil: p => ctx.waitUntil(p) });
+    if (url.pathname.startsWith('/api/push/')) return handlePush(request, env, url);
     return env.ASSETS.fetch(request);
   }
 };
