@@ -4,7 +4,7 @@
    - zunanje (Chart.js, pisave): predpomnilnik, v ozadju osveži */
 const CACHE = 'ludus-scores-v6';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/elo.js', 'js/model.js', 'js/stats.js', 'js/config.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 /* obvestila: strežnik pošlje push, tu ga pokažemo; dotik odpre aplikacijo */
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (x) { }
-  e.waitUntil(self.registration.showNotification(d.title || 'LUDUS Scores', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'LUDUS Scores', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const to = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
