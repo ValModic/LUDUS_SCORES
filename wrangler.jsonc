@@ -1,6 +1,8 @@
 {
   "name": "ludus-scores",
   "main": "src/worker.js",
+  "kv_namespaces": [{ "binding": "PUSH" }],
+  "vars": { "VAPID_PUBLIC": "BK9TbjFHmy2dJsQqc6f7yFhrvC3COfBMnCOI0qiLghGfnTY7awQt2EspiPmbWcNR9xxjl6tWzj3uTysuAcl63_0" },
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./public",
