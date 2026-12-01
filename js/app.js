@@ -339,7 +339,9 @@ async function pushToggle() {
     let s = await pushSub();
     if (s) { await pushPost('/unsub', s.toJSON()).catch(() => { }); await s.unsubscribe(); S.pm.on = false; S.pm.sig = ''; S.pm.msg = 'Obvestila so izklopljena.'; }
     else {
-      if (await Notification.requestPermission() !== 'granted') throw new Error('Obvestila so v brskalniku blokirana. Dovoli jih v nastavitvah strani.');
+      if (Notification.permission === 'denied') throw new Error('Obvestila so za to stran blokirana. Tapni ključavnico ali ikono ob naslovu strani, izberi Obvestila: Dovoli, in poskusi znova.');
+      S.pm.msg = 'Dovoli obvestila v oknu brskalnika. Če okna ne vidiš, poglej ikono zvonca ali ključavnice ob naslovu strani.'; render();
+      if (await Notification.requestPermission() !== 'granted') throw new Error('Obvestila niso dovoljena. Za vklop tapni ključavnico ob naslovu strani, izberi Obvestila: Dovoli, in poskusi znova.');
       s = made = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.PUSH_PUBLIC) });
       await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.sig = pushIds().join(); S.pm.msg = 'Obvestila so vklopljena.';
     }
