@@ -125,7 +125,8 @@ async function handlePush(request, env, url) {
   const reply = (b, s = 200) => reply0(b, s, cors);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return reply({ error: 'Napačna metoda.' }, 405);
-  if (!env.PUSH || !env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return reply({ error: 'Obvestila na strežniku še niso nastavljena.' }, 501);
+  const miss = ['PUSH', 'VAPID_PRIVATE_JWK', 'VAPID_PUBLIC'].filter(n => !env[n]);
+  if (miss.length) return reply({ error: 'Na strežniku manjka: ' + miss.join(', ') + '.' }, 501);
   let j; try { j = await request.json(); } catch (e) { return reply({ error: 'Neveljavna zahteva.' }, 400); }
   const sub = j && j.sub; if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return reply({ error: 'Neveljavna naročnina.' }, 400);
   const k = await subKey(sub.endpoint), path = url.pathname;
