@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 /* obvestila: strežnik pošlje push, tu ga pokažemo; dotik odpre aplikacijo */
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (x) { }
-  e.waitUntil(self.registration.showNotification(d.title || 'LUDUS Scores', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'LUDUS Scores', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const to = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
