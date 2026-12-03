@@ -2,7 +2,7 @@
    - data/* (sheets.json): nikoli iz predpomnilnika (aplikacija ima svojo rezervo v localStorage)
    - lastne datoteke (html/js/css): najprej omrežje, ob izpadu predpomnilnik (posodobitve pridejo takoj)
    - zunanje (Chart.js, pisave): predpomnilnik, v ozadju osveži */
-const CACHE = 'ludus-scores-v6';
+const CACHE = 'ludus-scores-v7';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/elo.js', 'js/model.js', 'js/stats.js', 'js/config.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
