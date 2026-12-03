@@ -119,7 +119,7 @@ const href = (v, id) => '#/' + ({ home: '', pairs: 'pari', compare: 'primerjava'
 const go = (h) => { location.hash = h; };
 const resHref = (tid, id) => `#/rezultat/${S.sex}/${encodeURIComponent(tid)}/${encodeURIComponent(id)}`;
 const resUrl = (tid, id) => location.href.split('#')[0] + resHref(tid, id);
-addEventListener('hashchange', () => { parseHash(); S.anim = true; render(); jumpTo(0); });
+addEventListener('hashchange', () => { S.pm.fresh = false; parseHash(); S.anim = true; render(); jumpTo(0); });
 
 /* ---------- gradniki ---------- */
 const pairBtn = id => `<button data-go="par/${esc(id)}" title="Odpri profil">${esc(nm(id))}</button>`;
@@ -351,7 +351,7 @@ async function pushToggle() {
       if (await Notification.requestPermission() !== 'granted') throw new Error('Obvestila niso dovoljena. Za vklop tapni ključavnico ob naslovu strani, izberi Obvestila: Dovoli, in poskusi znova.');
       S.pm.msg = 'Prijavljam napravo …'; render();
       s = made = await tmo((await swReady()).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.PUSH_PUBLIC) }), 20000, 'Brskalnik ni odgovoril. Preveri povezavo in poskusi znova.');
-      await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.sig = pushSig(); store.set('ludus_push_sig', S.pm.sig); S.pm.msg = 'Obvestila so vklopljena.';
+      await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.fresh = true; S.pm.sig = pushSig(); store.set('ludus_push_sig', S.pm.sig); S.pm.msg = 'Obvestila so vklopljena.';
     }
   } catch (e) { if (made) made.unsubscribe().catch(() => { }); S.pm.msg = 'Napaka: ' + (e.name && e.name !== 'Error' ? e.name + ', ' : '') + (e.message || 'ni uspelo'); }
   S.pm.busy = false; render();
@@ -361,6 +361,14 @@ async function pushTest() {
   try { const s = await pushSub(); if (!s) throw new Error('Obvestila niso vklopljena.'); await pushPost('/test', s.toJSON()); S.pm.msg = 'Poslano. Obvestilo mora priti v nekaj sekundah.'; }
   catch (e) { S.pm.msg = e.message || 'Ni uspelo.'; }
   S.pm.busy = false; render();
+}
+/* po izbiri para: povabilo za obvestila (brskalnik dovoli obvestila samo ob dotiku, zato gumb). Ob zamenjavi para se vpraša znova, če obvestila niso vklopljena. */
+function pushAsk() {
+  if (!pushOK() || !S.me) return '';
+  const msg = S.pm.msg ? `<p class="sm" role="status" style="margin-top:10px">${esc(S.pm.msg)}</p>` : '';
+  if (S.pm.fresh && S.pm.on) return `<section class="card invite"><div class="inv-t">✓ Obvestila so vklopljena</div><p class="mut sm" style="margin-top:6px">Sporočili ti bomo, ko je ${esc(nm(S.me))} kmalu na vrsti. Ob zamenjavi para se nastavi sama.</p></section>`;
+  if (S.pm.on || Notification.permission === 'denied' || store.get('ludus_push_ask_off') === S.me) return '';
+  return `<section class="card invite"><span class="eyebrow">Obvestila</span><div class="inv-t">Naj te obvestimo, ko si na vrsti?</div><p class="mut sm" style="margin-top:6px">Dobiš sporočilo na telefon, ko je ${esc(nm(S.me))} kmalu na vrsti in ko je čas za igrišče. Brskalnik te bo vprašal za dovoljenje.</p><div class="btnrow"><button class="btn pri" data-act="pushtoggle" ${S.pm.busy ? 'disabled' : ''}>Vklopi obvestila</button><button class="btn" data-act="pushlater" ${S.pm.busy ? 'disabled' : ''}>Ne zdaj</button></div>${msg}</section>`;
 }
 function pushCard() {
   const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua); let body;
@@ -451,7 +459,7 @@ function vMine() {
   const fol = S.fol.filter(id => id !== S.me && P(id)), shown = [S.me, ...fol.filter(id => !S.off.has(id))];
   const chips = `<div class="chips pchips" role="group" aria-label="Spremljani pari"><span class="chip pc me on"><button data-go="par/${esc(S.me)}">★ ${esc(nm(S.me))}</button></span>${fol.map(id => `<span class="chip pc ${S.off.has(id) ? '' : 'on'}"><button data-folsel="${esc(id)}" aria-pressed="${!S.off.has(id)}">${esc(nm(id))}</button><button data-unfollow="${esc(id)}" aria-label="Odstrani ${esc(nm(id))}">×</button></span>`).join('')}<button class="chip" data-act="addfol">${S.adding ? 'Zapri' : '+ Dodaj par'}</button></div>`;
   const picker = S.adding ? `<div class="card flat" style="margin-top:12px"><input class="inp" data-q="fol" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Dodaj par za spremljanje" value="${esc(S.fq)}"><div class="sugs" id="sugs">${folList(S.fq)}</div></div>` : '';
-  return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}${nextCard(S.me)}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
+  return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}${pushAsk()}${nextCard(S.me)}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
 }
 function vHome() {
   const has = S.me && P(S.me);
@@ -654,6 +662,7 @@ document.addEventListener('click', e => {
   else if (t.dataset.act === 'unme') { S.me = null; store.del(meKey(S.sex)); S.pq = ''; render(); }
   else if (t.dataset.act === 'install') installApp();
   else if (t.dataset.act === 'pushtoggle') pushToggle();
+  else if (t.dataset.act === 'pushlater') { store.set('ludus_push_ask_off', S.me || ''); render(); }
   else if (t.dataset.act === 'pushtest') pushTest();
   else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
   else if (t.dataset.act === 'refresh') refresh(true);
