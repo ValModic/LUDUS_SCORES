@@ -324,32 +324,34 @@ function installCard() {
 const PUSH_URL = (CFG.API_ENDPOINT || '').replace(/\/sheets$/, '/push');
 const pushOK = () => !!(CFG.PUSH_PUBLIC && PUSH_URL && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol !== 'file:');
 const pushIds = () => ['M', 'Z'].flatMap(x => [store.get(meKey(x)), ...loadFol(x)].filter(Boolean).map(id => x + ':' + id));
+const pushMe = () => ['M', 'Z'].flatMap(x => { const id = store.get(meKey(x)); return id ? [x + ':' + id] : []; });
+const pushSig = () => pushIds().join() + '|' + pushMe().join();
 const urlB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 S.pm = { on: false, busy: false, msg: '', sig: '' };
 async function pushPost(path, sub) {
-  const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub, ids: pushIds() }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+  const r = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub, ids: pushIds(), me: pushMe() }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Strežnik je vrnil napako ' + r.status); return j;
 }
 const tmo = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 const swReady = () => tmo(navigator.serviceWorker.ready, 6000, 'Aplikacija še ni pripravljena za obvestila. Zapri stran, jo odpri znova in poskusi še enkrat.');
 async function pushSub() { try { return await (await swReady()).pushManager.getSubscription(); } catch (e) { return null; } }
-async function pushState() { if (!pushOK()) return; const s = await pushSub(); S.pm.on = !!s && Notification.permission === 'granted'; S.pm.sig = S.pm.on ? pushIds().join() : ''; render(); }
+async function pushState() { if (!pushOK()) return; const s = await pushSub(); S.pm.on = !!s && Notification.permission === 'granted'; S.pm.sig = S.pm.on ? store.get('ludus_push_sig') || '' : ''; render(); }
 function pushSync() { /* ob spremembi izbranih parov javi strežniku nov seznam */
-  if (!S.pm.on || S.pm.busy) return; const sig = pushIds().join(); if (sig === S.pm.sig) return; S.pm.sig = sig;
-  pushSub().then(s => s && pushPost('/sub', s.toJSON())).catch(() => { S.pm.sig = ''; });
+  if (!S.pm.on || S.pm.busy) return; const sig = pushSig(); if (sig === S.pm.sig) return; S.pm.sig = sig;
+  pushSub().then(s => s && pushPost('/sub', s.toJSON()).then(() => store.set('ludus_push_sig', sig))).catch(() => { S.pm.sig = ''; });
 }
 async function pushToggle() {
   S.pm.busy = true; S.pm.msg = 'Obdelujem …'; render(); let made = null;
   try {
     let s = await pushSub();
-    if (s) { await pushPost('/unsub', s.toJSON()).catch(() => { }); await s.unsubscribe(); S.pm.on = false; S.pm.sig = ''; S.pm.msg = 'Obvestila so izklopljena.'; }
+    if (s) { await pushPost('/unsub', s.toJSON()).catch(() => { }); await s.unsubscribe(); S.pm.on = false; S.pm.sig = ''; store.del('ludus_push_sig'); S.pm.msg = 'Obvestila so izklopljena.'; }
     else {
       if (Notification.permission === 'denied') throw new Error('Obvestila so za to stran blokirana. Tapni ključavnico ali ikono ob naslovu strani, izberi Obvestila: Dovoli, in poskusi znova.');
       S.pm.msg = 'Dovoli obvestila v oknu brskalnika. Če okna ne vidiš, poglej ikono zvonca ali ključavnice ob naslovu strani.'; render();
       if (await Notification.requestPermission() !== 'granted') throw new Error('Obvestila niso dovoljena. Za vklop tapni ključavnico ob naslovu strani, izberi Obvestila: Dovoli, in poskusi znova.');
       S.pm.msg = 'Prijavljam napravo …'; render();
       s = made = await tmo((await swReady()).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.PUSH_PUBLIC) }), 20000, 'Brskalnik ni odgovoril. Preveri povezavo in poskusi znova.');
-      await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.sig = pushIds().join(); S.pm.msg = 'Obvestila so vklopljena.';
+      await pushPost('/sub', s.toJSON()); made = null; S.pm.on = true; S.pm.sig = pushSig(); store.set('ludus_push_sig', S.pm.sig); S.pm.msg = 'Obvestila so vklopljena.';
     }
   } catch (e) { if (made) made.unsubscribe().catch(() => { }); S.pm.msg = 'Napaka: ' + (e.name && e.name !== 'Error' ? e.name + ', ' : '') + (e.message || 'ni uspelo'); }
   S.pm.busy = false; render();
