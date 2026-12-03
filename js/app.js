@@ -309,6 +309,19 @@ async function installApp() {
   try { ev.prompt(); await ev.userChoice; } catch (e) { }
   render();
 }
+/* povabilo k namestitvi ob pravem trenutku: po izbiri para (ob obvestilih) in ob tretjem obisku; po "Ne zdaj" mesec dni miruje */
+const visits = (() => { try { if (!sessionStorage.getItem('ludus_sess')) { sessionStorage.setItem('ludus_sess', '1'); store.set('ludus_visits', String((+store.get('ludus_visits') || 0) + 1)); } } catch (e) { } return +store.get('ludus_visits') || 0; })();
+function installAsk(why) {
+  if (isStandalone() || Date.now() - (+store.get('ludus_inst_off') || 0) < 30 * 864e5) return '';
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua), inApp = /FBAN|FBAV|Instagram|Line\/|Messenger|TikTok/i.test(ua);
+  const later = '<button class="btn" data-act="instlater">Ne zdaj</button>';
+  let t, p, b;
+  if (inApp) { t = 'Odpri v brskalniku'; p = 'Za namestitev odpri to povezavo v Chromu ali Safariju.'; b = ''; }
+  else if (ios) { t = why === 'pair' ? 'Za obvestila dodaj aplikacijo na začetni zaslon' : 'Dodaj aplikacijo na začetni zaslon'; p = '1. V Safariju tapni <b>Deli</b> (kvadrat s puščico).<br>2. Izberi <b>Dodaj na začetni zaslon</b>.<br>3. Odpri LUDUS Scores od tam' + (why === 'pair' ? ' in vklopi obvestila.' : '.'); b = ''; }
+  else if (installEvt) { t = 'Namesti aplikacijo'; p = 'Odpre se celozaslonsko, ima svojo ikono in hitreje naloži rezultate.'; b = '<button class="btn pri" data-act="install">Namesti</button>'; }
+  else return '';
+  return `<section class="card invite"><span class="eyebrow">Aplikacija</span><div class="inv-t">${t}</div><p class="mut sm" style="margin-top:6px">${p}</p><div class="btnrow">${b}${later}</div></section>`;
+}
 function installCard() {
   const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua), inApp = /FBAN|FBAV|Instagram|Line\/|Messenger|TikTok/i.test(ua);
   let body;
@@ -459,12 +472,12 @@ function vMine() {
   const fol = S.fol.filter(id => id !== S.me && P(id)), shown = [S.me, ...fol.filter(id => !S.off.has(id))];
   const chips = `<div class="chips pchips" role="group" aria-label="Spremljani pari"><span class="chip pc me on"><button data-go="par/${esc(S.me)}">★ ${esc(nm(S.me))}</button></span>${fol.map(id => `<span class="chip pc ${S.off.has(id) ? '' : 'on'}"><button data-folsel="${esc(id)}" aria-pressed="${!S.off.has(id)}">${esc(nm(id))}</button><button data-unfollow="${esc(id)}" aria-label="Odstrani ${esc(nm(id))}">×</button></span>`).join('')}<button class="chip" data-act="addfol">${S.adding ? 'Zapri' : '+ Dodaj par'}</button></div>`;
   const picker = S.adding ? `<div class="card flat" style="margin-top:12px"><input class="inp" data-q="fol" placeholder="Vnesi ime para …" autocomplete="off" aria-label="Dodaj par za spremljanje" value="${esc(S.fq)}"><div class="sugs" id="sugs">${folList(S.fq)}</div></div>` : '';
-  return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}${pushAsk()}${nextCard(S.me)}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
+  return `${modeBar()}<h1>Moji pari</h1><p class="mut" style="margin:6px 0 0">${S.sex === 'Z' ? 'Ženske' : 'Moški'} · glavni par in spremljani prijatelji</p>${chips}${picker}${pushAsk() || installAsk('pair')}${nextCard(S.me)}<div class="pgrid ${shown.length > 1 ? 'two' : ''}" style="margin-top:20px">${shown.map(pairCard).join('')}</div>`;
 }
 function vHome() {
   const has = S.me && P(S.me);
   if (has && S.mode === 'mine') return vMine();
-  return (has ? modeBar() : meInvite()) + vHomeAll();
+  return (has ? modeBar() : meInvite()) + (visits >= 3 && (has || store.get('ludus_invite_off')) ? installAsk('visits') : '') + vHomeAll();
 }
 
 /* ---------- pogled: pari ---------- */
@@ -662,6 +675,7 @@ document.addEventListener('click', e => {
   else if (t.dataset.act === 'unme') { S.me = null; store.del(meKey(S.sex)); S.pq = ''; render(); }
   else if (t.dataset.act === 'install') installApp();
   else if (t.dataset.act === 'pushtoggle') pushToggle();
+  else if (t.dataset.act === 'instlater') { store.set('ludus_inst_off', String(Date.now())); render(); }
   else if (t.dataset.act === 'pushlater') { store.set('ludus_push_ask_off', S.me || ''); render(); }
   else if (t.dataset.act === 'pushtest') pushTest();
   else if (t.dataset.act === 'share' || t.dataset.act === 'dl' || t.dataset.act === 'copy') shareAct(t.dataset.act);
