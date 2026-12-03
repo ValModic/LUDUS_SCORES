@@ -23,8 +23,15 @@ export function computeEvents(matches, now) {
   return { queues: Object.fromEntries(Object.entries(queues).map(([k, l]) => [k, l.map(m => `${m.time} ${m.names[0]} : ${m.names[1]}`)])), events: [...ev.values()] };
 }
 
-export function message(e) {
+/* mine: 0 ali 1 = ta par je "moj par" naročnika (besedilo "ti"); -1 = nevtralno (prijatelj ali drug par) */
+export function message(e, mine = -1) {
   const pair = e.names[0] + ' : ' + e.names[1];
+  if (mine >= 0) {
+    const opp = e.names[1 - mine];
+    return e.type === 'n0'
+      ? { title: `Igraš! Igrišče ${e.court}`, body: `Tvoja tekma proti ${opp} je na vrsti. Pojdi na igrišče ${e.court}.` }
+      : { title: `Kmalu igraš · igrišče ${e.court}`, body: `Proti ${opp}. Pred vami je še ena tekma.` };
+  }
   return e.type === 'n0'
     ? { title: `Na vrsti sta · igrišče ${e.court}`, body: `${pair}. Čas je za igrišče ${e.court}.` }
     : { title: `Kmalu na vrsti · igrišče ${e.court}`, body: `${pair}. Pred njima je še ena tekma.` };

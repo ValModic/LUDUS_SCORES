@@ -133,8 +133,8 @@ async function handlePush(request, env, url) {
   const sub = j && j.sub; if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return reply({ error: 'Neveljavna naročnina.' }, 400);
   const k = await subKey(sub.endpoint), path = url.pathname;
   if (path === '/api/push/unsub') { await env.PUSH.delete(k); return reply({ ok: true }); }
-  const ids = (Array.isArray(j.ids) ? j.ids : []).filter(s => typeof s === 'string' && /^[MZ]:.{1,80}$/.test(s)).slice(0, 40);
-  if (path === '/api/push/sub') { await env.PUSH.put(k, JSON.stringify({ sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, ids, at: Date.now() }), { expirationTtl: 60 * 86400 }); return reply({ ok: true }); }
+  const okId = s => typeof s === 'string' && /^[MZ]:.{1,80}$/.test(s), ids = (Array.isArray(j.ids) ? j.ids : []).filter(okId).slice(0, 40), me = (Array.isArray(j.me) ? j.me : []).filter(okId).slice(0, 2);
+  if (path === '/api/push/sub') { await env.PUSH.put(k, JSON.stringify({ sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, ids, me, at: Date.now() }), { expirationTtl: 60 * 86400 }); return reply({ ok: true }); }
   if (path === '/api/push/test') {
     const rec = await env.PUSH.get(k, 'json'); if (!rec) return reply({ error: 'Naprava ni prijavljena.' }, 404);
     if (rec.lastTest && Date.now() - rec.lastTest < 10000) return reply({ error: 'Počakaj nekaj sekund.' }, 429);
@@ -196,9 +196,10 @@ async function runNotify(env) {
     const targets = subs.filter(s => (s.r.ids || []).some(i => i === e.sex + ':' + e.a || i === e.sex + ':' + e.b));
     if (targets.length > budget) break; /* ostane za naslednjo minuto */
     await env.PUSH.put(dk, '1', { expirationTtl: 2 * 86400 }); doneMem.add(dk);
-    const msg = { ...message(e), tag: `m:${e.sex}:${e.a}:${e.b}`, url: './#/mine' };
+    const base = { tag: `m:${e.sex}:${e.a}:${e.b}`, url: './#/mine' };
     await Promise.all(targets.map(async s => {
-      budget--; const ok = await sendPush(env, s.r.sub, msg, 600).catch(() => null);
+      const me = s.r.me || [], mine = me.includes(e.sex + ':' + e.a) ? 0 : me.includes(e.sex + ':' + e.b) ? 1 : -1;
+      budget--; const ok = await sendPush(env, s.r.sub, { ...message(e, mine), ...base }, 600).catch(() => null);
       if (ok === false) await env.PUSH.delete(s.k);
     }));
   }
