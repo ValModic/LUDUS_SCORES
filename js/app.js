@@ -3,6 +3,9 @@ const CFG = Object.assign({ REFRESH_MIN: 3, SHEETS_ENDPOINT: './data/sheets.json
 const $ = s => document.querySelector(s);
 const norm = LudusModel.norm;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* mehko drsenje pri koleščku in sledilni ploščici (na telefonu ostane naravno drsenje); brez knjižnice stran deluje kot prej */
+const LENIS = (() => { try { return typeof Lenis === 'function' ? new Lenis({ autoRaf: true, lerp: 0.11 }) : null; } catch (e) { return null; } })();
+const jumpTo = y => { if (Math.abs(scrollY - y) < 1) return; LENIS ? LENIS.scrollTo(y, { immediate: true, force: true }) : scrollTo(0, y); };
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
 
 const IC = {
@@ -116,7 +119,7 @@ const href = (v, id) => '#/' + ({ home: '', pairs: 'pari', compare: 'primerjava'
 const go = (h) => { location.hash = h; };
 const resHref = (tid, id) => `#/rezultat/${S.sex}/${encodeURIComponent(tid)}/${encodeURIComponent(id)}`;
 const resUrl = (tid, id) => location.href.split('#')[0] + resHref(tid, id);
-addEventListener('hashchange', () => { parseHash(); S.anim = true; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { parseHash(); S.anim = true; render(); jumpTo(0); });
 
 /* ---------- gradniki ---------- */
 const pairBtn = id => `<button data-go="par/${esc(id)}" title="Odpri profil">${esc(nm(id))}</button>`;
@@ -591,7 +594,7 @@ function render() {
   /* vrstice filtrov se pomikajo vodoravno: ohrani položaj, ob izbiri lige ali kategorije pa pokaži izbrani filter */
   document.querySelectorAll('.chips.scroll').forEach(r => { const on = r.querySelector('.chip.on'), k = r.dataset.row; if (!S.center && k && sl[k] != null) r.scrollLeft = sl[k]; else if (on) r.scrollLeft = Math.max(0, on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2); });
   if (d2) S.center = false;
-  if (keep) scrollTo(0, y);
+  if (keep) jumpTo(y);
   S.anim = false; after();
 }
 
@@ -639,7 +642,7 @@ document.addEventListener('click', e => {
   }
   else if (t.dataset.mode) { S.mode = t.dataset.mode === 'all' ? 'all' : 'mine'; S.adding = false; S.anim = true; render(); }
   else if (t.dataset.eld) { S.eld = t.dataset.eld === 'last' ? 'last' : 'start'; render(); }
-  else if (t.dataset.act === 'scrollme') { if (!$('#me-row')) { S.el = ''; render(); } const el = $('#me-row'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  else if (t.dataset.act === 'scrollme') { if (!$('#me-row')) { S.el = ''; render(); } const el = $('#me-row'); if (el) { if (LENIS) LENIS.scrollTo(el, { offset: -(innerHeight - el.offsetHeight) / 2 }); else el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
   else if (t.dataset.compare) { if (S.me && P(S.me)) { S.ca = S.me; S.cb = t.dataset.compare; go('#/primerjava'); } }
   else if (t.dataset.follow) { const id = t.dataset.follow; if (id !== S.me) { S.fol = S.fol.includes(id) ? S.fol.filter(x => x !== id) : [...S.fol, id].slice(-8); S.off.delete(id); saveFol(); } S.adding = false; S.fq = ''; render(); }
   else if (t.dataset.unfollow) { const id = t.dataset.unfollow; S.fol = S.fol.filter(x => x !== id); S.off.delete(id); saveFol(); render(); }
